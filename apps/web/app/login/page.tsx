@@ -1,10 +1,11 @@
 "use client";
 
+import { BrandMark } from "@/components/brand-mark";
 import { useSession } from "@/components/providers";
 import { SocialAuth } from "@/components/social-auth";
 import { useT } from "@/components/ui";
 import { api } from "@/lib/api";
-import { ApiClientError, brand } from "@snapglint/shared";
+import { ApiClientError } from "@snapglint/shared";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -33,9 +34,7 @@ export default function LoginPage() {
           }
         }}
       >
-        <Link href="/" className="font-display text-5xl italic text-gold">
-          {brand.name}
-        </Link>
+        <BrandMark href="/" size={64} wordClassName="font-display text-4xl italic leading-none text-gold" />
         <h1 className="mt-4 text-xl">{tr("welcome")}</h1>
         <label className="mt-5 grid gap-1 text-sm">
           {tr("email")}

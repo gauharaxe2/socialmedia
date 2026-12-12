@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { useSession } from "@/components/providers";
+import { BrandMark } from "@/components/brand-mark";
 import { SocialAuth } from "@/components/social-auth";
 import { useT } from "@/components/ui";
 
@@ -28,8 +29,9 @@ export default function LandingPage() {
   return (
     <main className="mx-auto grid min-h-screen max-w-6xl items-center gap-12 px-6 py-12 lg:grid-cols-2">
       <section>
-        <p className="text-xs tracking-[0.22em] text-gold">Axe&apos;s Era</p>
-        <h1 className="mt-3 font-display text-7xl italic text-gold md:text-8xl">{brand.name}</h1>
+        <BrandMark size={168} word={false} />
+        <p className="mt-6 text-xs tracking-[0.22em] text-gold">Axe&apos;s Era</p>
+        <h1 className="mt-3 font-display text-6xl italic text-gold md:text-7xl">{brand.name}</h1>
         <p className="mt-4 max-w-md text-lg text-muted">{brand.tagline[lang]}</p>
         <p className="mt-3 max-w-md text-sm text-muted">{tr("feedNote")}</p>
         <div className="mt-8 flex flex-wrap gap-3">

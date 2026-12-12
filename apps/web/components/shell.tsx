@@ -3,6 +3,7 @@
 import { brand } from "@snapglint/shared";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { BrandMark } from "./brand-mark";
 import { Icon, useT } from "./ui";
 import { useSession } from "./providers";
 
@@ -27,9 +28,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <div className="mx-auto grid min-h-screen w-full max-w-6xl grid-cols-1 md:grid-cols-[220px_minmax(0,1fr)]">
         <aside className="sticky top-0 hidden h-screen flex-col justify-between border-e border-line px-4 py-6 md:flex">
           <div>
-            <Link href={user ? "/home" : "/"} className="font-display text-4xl italic text-gold">
-              {brand.name}
-            </Link>
+            <BrandMark
+              href={user ? "/home" : "/"}
+              size={72}
+              stacked
+              wordClassName="font-display text-4xl italic leading-none text-gold"
+            />
             <p className="mt-4 max-w-[12rem] text-xs leading-[2.6] text-muted">{brand.tagline[lang]}</p>
             <nav className="mt-8 grid gap-1">
               {links.map((link) => {
@@ -75,9 +79,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </aside>
         <div className="min-w-0 pb-24 md:pb-8">
           <header className="sticky top-0 z-20 flex items-center justify-between border-b border-line bg-bg/90 px-4 py-3 backdrop-blur md:hidden">
-            <Link href={user ? "/home" : "/"} className="font-display text-3xl italic text-gold">
-              {brand.name}
-            </Link>
+            <BrandMark
+              href={user ? "/home" : "/"}
+              size={36}
+              wordClassName="font-display text-2xl italic leading-none text-gold"
+            />
             <div className="flex items-center gap-2">
               <button className="text-sm text-gold" onClick={() => setLang(lang === "en" ? "ur" : "en")}>
                 {lang === "en" ? "اردو" : "EN"}

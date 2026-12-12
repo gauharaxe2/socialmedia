@@ -1,9 +1,10 @@
 "use client";
 
+import { BrandMark } from "@/components/brand-mark";
 import { useSession } from "@/components/providers";
 import { useT } from "@/components/ui";
 import { api } from "@/lib/api";
-import { ApiClientError, brand } from "@snapglint/shared";
+import { ApiClientError } from "@snapglint/shared";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -40,7 +41,7 @@ export default function SetupUsernamePage() {
           }
         }}
       >
-        <p className="font-display text-4xl italic text-gold">{brand.name}</p>
+        <BrandMark size={56} wordClassName="font-display text-3xl italic leading-none text-gold" />
         <h1 className="mt-4 text-xl">{tr("setupUsername")}</h1>
         <p className="mt-2 text-sm leading-8 text-muted">{tr("chooseUsername")}</p>
         <label className="mt-4 grid gap-2 text-sm">

@@ -1,8 +1,9 @@
 "use client";
 
+import { BrandMark } from "@/components/brand-mark";
 import { useT } from "@/components/ui";
 import { api } from "@/lib/api";
-import { brand, type OAuthProviderId } from "@snapglint/shared";
+import { type OAuthProviderId } from "@snapglint/shared";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 
@@ -29,7 +30,7 @@ function DevSignIn() {
           }
         }}
       >
-        <p className="font-display text-4xl italic text-gold">{brand.name}</p>
+        <BrandMark size={56} wordClassName="font-display text-3xl italic leading-none text-gold" />
         <h1 className="mt-4 text-xl">{tr("signInWith", { name: tr(provider) })}</h1>
         <p className="mt-2 text-sm leading-8 text-muted">{tr("oauthDevNote")}</p>
         <label className="mt-4 grid gap-2 text-sm">
