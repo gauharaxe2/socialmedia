@@ -49,6 +49,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     api
       .me()
       .then((next) => {
+        localStorage.setItem("snapglint.user", JSON.stringify(next));
         setUser(next);
         if (next.language === "ur" || next.language === "en") {
           setLangState(next.language);
@@ -57,8 +58,19 @@ export function Providers({ children }: { children: React.ReactNode }) {
         }
       })
       .catch(() => {
-        localStorage.removeItem("snapglint.token");
-        api.setToken(null);
+        const cached = localStorage.getItem("snapglint.user");
+        if (!cached) {
+          localStorage.removeItem("snapglint.token");
+          api.setToken(null);
+          return;
+        }
+        try {
+          setUser(JSON.parse(cached));
+        } catch {
+          localStorage.removeItem("snapglint.token");
+          localStorage.removeItem("snapglint.user");
+          api.setToken(null);
+        }
       })
       .finally(() => setReady(true));
   }, []);
@@ -90,6 +102,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
       },
       login: (token, next) => {
         localStorage.setItem("snapglint.token", token);
+        localStorage.setItem("snapglint.user", JSON.stringify(next));
         api.setToken(token);
         setUser(next);
         if (next.language === "en" || next.language === "ur") {
@@ -101,6 +114,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
       logout: async () => {
         await api.logout().catch(() => undefined);
         localStorage.removeItem("snapglint.token");
+        localStorage.removeItem("snapglint.user");
         api.setToken(null);
         setUser(null);
       },
