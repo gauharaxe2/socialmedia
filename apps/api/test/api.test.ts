@@ -415,6 +415,19 @@ describe("API", () => {
     });
     expect(solo.json().user.usernameSet).toBe(false);
     expect(solo.json().user.passwordSet).toBe(false);
+    const replay = await app.inject({
+      method: "POST",
+      url: "/auth/oauth/exchange",
+      payload: { code: soloDev.json().code },
+    });
+    expect(replay.statusCode).toBe(200);
+    expect(replay.json().user.id).toBe(solo.json().user.id);
+    const rejected = await app.inject({
+      method: "POST",
+      url: "/auth/oauth/google/session",
+      payload: { idToken: "not-a-google-token" },
+    });
+    expect(rejected.statusCode).toBe(401);
     const blocked = await app.inject({
       method: "DELETE",
       url: "/me/oauth/x",

@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import type { FastifyInstance } from "fastify";
+import { createRemoteJWKSet, jwtVerify } from "jose";
 import { foldSearch } from "@snapglint/shared";
 import { hashPassword, signToken } from "./auth";
 import { cache } from "./cache";
@@ -154,6 +155,33 @@ async function finishProfile(provider: OAuthProvider, profile: ProviderProfile, 
     profile.email,
   ]);
   return created;
+}
+
+const firebaseJwks = createRemoteJWKSet(
+  new URL("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com"),
+);
+
+async function verifyFirebaseGoogleToken(idToken: string): Promise<ProviderProfile> {
+  const projectId = process.env.FIREBASE_PROJECT_ID || "snap-glint-axe";
+  let payload: Record<string, unknown>;
+  try {
+    const verified = await jwtVerify(idToken, firebaseJwks, {
+      issuer: `https://securetoken.google.com/${projectId}`,
+      audience: projectId,
+    });
+    payload = verified.payload as Record<string, unknown>;
+  } catch {
+    throw new ApiError(401, "OAUTH_FAILED", "Google sign-in could not be verified");
+  }
+  const firebase = payload.firebase as { sign_in_provider?: string } | undefined;
+  if (firebase?.sign_in_provider !== "google.com") {
+    throw new ApiError(401, "OAUTH_FAILED", "Sign in with Google to continue");
+  }
+  const sub = typeof payload.sub === "string" ? payload.sub : "";
+  if (!sub) throw new ApiError(401, "OAUTH_FAILED", "Google did not return a profile");
+  const email = typeof payload.email === "string" ? payload.email : null;
+  const name = typeof payload.name === "string" && payload.name ? payload.name : "Google";
+  return { id: sub, email, name };
 }
 
 async function issueCode(user: UserRow, next: "home" | "profile" | "setup") {
@@ -316,16 +344,29 @@ export function registerOauth(app: FastifyInstance) {
     return issueCode(user, next);
   });
 
+  app.post("/auth/oauth/google/session", async (request) => {
+    const idToken = String(((request.body ?? {}) as { idToken?: string }).idToken || "");
+    if (!idToken) throw new ApiError(400, "VALIDATION", "Missing Google sign-in");
+    const linkUserId = (request as { user?: UserRow | null }).user?.id ?? null;
+    const profile = await verifyFirebaseGoogleToken(idToken);
+    const user = await finishProfile("google", profile, linkUserId);
+    return presentAuth(user);
+  });
+
   app.post("/auth/oauth/exchange", async (request) => {
     const code = ((request.body ?? {}) as { code?: string }).code;
     if (!code) throw new ApiError(400, "VALIDATION", "Missing sign-in code");
+    const replay = await cache.get(`oauth-login-done:${code}`);
+    if (replay) return JSON.parse(replay) as { token: string; user: unknown; next: string };
     const raw = await cache.get(`oauth-login:${code}`);
-    await cache.del(`oauth-login:${code}`);
     if (!raw) throw new ApiError(400, "OAUTH_STATE", "Sign-in expired. Try again.");
+    await cache.del(`oauth-login:${code}`);
     const saved = JSON.parse(raw) as { userId?: string; next?: "home" | "profile" | "setup" };
     const user = await one<UserRow>(`SELECT * FROM users WHERE id = $1`, [saved.userId]);
     if (!user || user.banned) throw new ApiError(403, "FORBIDDEN", "This account is suspended");
-    return { ...(await presentAuth(user)), next: saved.next || (user.username_set ? "home" : "setup") };
+    const result = { ...(await presentAuth(user)), next: saved.next || (user.username_set ? "home" : "setup") };
+    await cache.set(`oauth-login-done:${code}`, JSON.stringify(result), 60);
+    return result;
   });
 
   app.patch("/me/username", async (request) => {

@@ -1,9 +1,11 @@
 "use client";
 
+import { googleSignInCancelled, signInWithGoogle } from "@/lib/firebase";
 import { api } from "@/lib/api";
 import type { OAuthProviderId } from "@snapglint/shared";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useSession } from "./providers";
 import { useT } from "./ui";
 
 const providers: { id: OAuthProviderId; mark: string }[] = [
@@ -16,6 +18,7 @@ const providers: { id: OAuthProviderId; mark: string }[] = [
 export function SocialAuth() {
   const tr = useT();
   const router = useRouter();
+  const { login } = useSession();
   const [error, setError] = useState("");
 
   return (
@@ -28,6 +31,14 @@ export function SocialAuth() {
           onClick={async () => {
             setError("");
             try {
+              if (provider.id === "google") {
+                const idToken = await signInWithGoogle();
+                if (!idToken) return;
+                const session = await api.googleSession(idToken);
+                login(session.token, session.user);
+                router.push(session.user.usernameSet ? "/home" : "/setup-username");
+                return;
+              }
               const prepared = await api.oauthPrepare(provider.id);
               if (prepared.mode === "redirect") {
                 window.location.href = prepared.url;
@@ -35,6 +46,7 @@ export function SocialAuth() {
               }
               router.push(`/auth/dev?provider=${prepared.provider}&state=${encodeURIComponent(prepared.state)}`);
             } catch (err) {
+              if (googleSignInCancelled(err)) return;
               setError(err instanceof Error ? err.message : tr("couldNotPublish"));
             }
           }}
