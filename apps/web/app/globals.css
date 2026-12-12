@@ -1,0 +1,68 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: 11 15 25;
+  --card: 17 24 39;
+  --ink: 248 250 252;
+  --muted: 148 163 184;
+  --line: 51 65 85;
+  color-scheme: dark;
+}
+
+html.light {
+  --bg: 247 244 239;
+  --card: 255 252 247;
+  --ink: 15 23 42;
+  --muted: 71 85 105;
+  --line: 226 220 208;
+  color-scheme: light;
+}
+
+html,
+body {
+  min-height: 100%;
+}
+
+body {
+  background: rgb(var(--bg));
+  color: rgb(var(--ink));
+  font-family: var(--font-outfit), var(--font-nastaliq), sans-serif;
+}
+
+html[dir="rtl"] body {
+  font-family: var(--font-nastaliq), var(--font-outfit), serif;
+  line-height: 2.7;
+}
+
+html[dir="rtl"] input,
+html[dir="rtl"] textarea,
+html[dir="rtl"] select {
+  line-height: 2.2;
+  min-height: 3.25rem;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #d4af37 transparent;
+}
+
+::selection {
+  background: #d4af37;
+  color: #0f172a;
+}
+
+input,
+textarea,
+button {
+  font: inherit;
+}
+
+.gold-ring {
+  background: conic-gradient(from 200deg, #f6e7a6, #d4af37, #8a6a1a, #f6e7a6);
+}
+
+.seen-ring {
+  background: rgb(var(--line));
+}

@@ -1,0 +1,108 @@
+"use client";
+
+import { PostCard } from "@/components/post-card";
+import { useSession } from "@/components/providers";
+import { StoryBar } from "@/components/stories";
+import { useT } from "@/components/ui";
+import { api } from "@/lib/api";
+import type { FeedItem, PostCard as Post } from "@snapglint/shared";
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+
+export default function HomePage() {
+  const { user, ready } = useSession();
+  const tr = useT();
+  const [items, setItems] = useState<FeedItem[]>([]);
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const load = useCallback(async (next?: string | null) => {
+    const feed = await api.feed(next);
+    setItems((current) => (next ? [...current, ...feed.items.filter((item) => item.kind === "post")] : feed.items));
+    setCursor(feed.nextCursor);
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    if (!ready || !user) return;
+    load().catch(() => setLoading(false));
+  }, [ready, user, load]);
+
+  if (!ready) return <p className="p-8 text-muted">{tr("home")}</p>;
+  if (!user) {
+    return (
+      <main className="mx-auto max-w-md p-8">
+        <p>{tr("loginToContinue")}</p>
+        <Link href="/login" className="mt-4 inline-block text-gold">
+          {tr("logIn")}
+        </Link>
+      </main>
+    );
+  }
+
+  const rings = items.find((item) => item.kind === "story_tray");
+  const suggestions = items.find((item) => item.kind === "suggested_accounts");
+  const posts = items.filter((item) => item.kind === "post");
+
+  return (
+    <main className="mx-auto grid max-w-lg gap-4 px-3 py-4">
+      <div className="space-y-2">
+        <p className="text-xs tracking-[0.2em] text-gold">{tr("followingFeed")}</p>
+        <p className="text-sm text-muted">{tr("newestFirst")}</p>
+      </div>
+      {rings && rings.kind === "story_tray" ? (
+        <StoryBar
+          rings={rings.users}
+          onPosted={() => {
+            setLoading(true);
+            load();
+          }}
+        />
+      ) : null}
+      {suggestions && suggestions.kind === "suggested_accounts" ? (
+        <section className="rounded-3xl border border-line p-4">
+          <h2 className="text-sm text-gold">{tr("suggested")}</h2>
+          <div className="mt-3 grid gap-2">
+            {suggestions.users.map((person) => (
+              <Link key={person.id} href={`/u/${person.handle}`} className="flex items-center justify-between text-sm">
+                <span>{person.displayName}</span>
+                <span className="text-muted">@{person.handle}</span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      ) : null}
+      {loading ? <p className="text-muted">{tr("home")}</p> : null}
+      {!loading && posts.length === 0 ? (
+        <div className="rounded-3xl border border-dashed border-line p-8 text-center">
+          <p>{tr("emptyFeed")}</p>
+          <Link href="/explore" className="mt-3 inline-block text-gold">
+            {tr("explore")}
+          </Link>
+        </div>
+      ) : null}
+      {posts.map((item) =>
+        item.kind === "post" && item.post.id ? (
+          <PostCard
+            key={item.post.id}
+            post={item.post}
+            onChange={(next: Post) => {
+              if (!next.id) {
+                setItems((current) => current.filter((entry) => entry.kind !== "post" || entry.post.id !== item.post.id));
+                return;
+              }
+              setItems((current) =>
+                current.map((entry) => (entry.kind === "post" && entry.post.id === next.id ? { kind: "post", post: next } : entry)),
+              );
+            }}
+          />
+        ) : null,
+      )}
+      {cursor ? (
+        <button className="rounded-full border border-line py-2 text-sm" onClick={() => load(cursor)}>
+          {tr("loadMore")}
+        </button>
+      ) : null}
+    </main>
+  );
+}
