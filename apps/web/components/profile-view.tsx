@@ -1,5 +1,6 @@
 "use client";
 
+import { googleSignInCancelled, signInWithGoogle } from "@/lib/firebase";
 import { useSession } from "./providers";
 import { Avatar, copyLink, useT } from "./ui";
 import { api } from "@/lib/api";
@@ -8,7 +9,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 export function ProfileView({ handle, mine = false }: { handle: string; mine?: boolean }) {
-  const { user, toast, refresh } = useSession();
+  const { user, toast, refresh, login } = useSession();
   const tr = useT();
   const [profile, setProfile] = useState<PublicUser | null>(null);
   const [posts, setPosts] = useState<Post[]>([]);
@@ -178,6 +179,18 @@ export function ProfileView({ handle, mine = false }: { handle: string; mine?: b
                       <button
                         className="text-gold"
                         onClick={async () => {
+                          if (provider === "google") {
+                            try {
+                              const idToken = await signInWithGoogle();
+                              if (!idToken) return;
+                              const session = await api.googleSession(idToken);
+                              login(session.token, session.user);
+                              await refresh();
+                            } catch (err) {
+                              if (!googleSignInCancelled(err)) toast(err instanceof Error ? err.message : tr("couldNotPublish"));
+                            }
+                            return;
+                          }
                           const prepared = await api.oauthPrepare(provider);
                           if (prepared.mode === "redirect") {
                             window.location.href = prepared.url;

@@ -1,4 +1,18 @@
 {
+  "auth": {
+    "providers": {
+      "googleSignIn": {
+        "oAuthBrandDisplayName": "Snap Glint",
+        "supportEmail": "axe426622@gmail.com",
+        "authorizedRedirectUris": [
+          "http://localhost",
+          "https://snap-glint-axe.firebaseapp.com/__/auth/handler",
+          "https://snapglint.vercel.app"
+        ]
+      }
+    },
+    "authorizedDomains": ["localhost", "127.0.0.1", "snapglint.vercel.app"]
+  },
   "firestore": {
     "database": "snapglint",
     "location": "asia-southeast1",

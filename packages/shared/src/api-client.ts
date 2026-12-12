@@ -91,6 +91,12 @@ export function createApiClient(options: ApiClientOptions) {
     oauthDev(body: { provider: OAuthProviderId; state: string; displayName?: string }) {
       return request<{ code: string }>("/auth/oauth/dev", { method: "POST", body: JSON.stringify(body) });
     },
+    googleSession(idToken: string) {
+      return request<{ token: string; user: AuthUser }>("/auth/oauth/google/session", {
+        method: "POST",
+        body: JSON.stringify({ idToken }),
+      });
+    },
     oauthExchange(code: string) {
       return request<{ token: string; user: AuthUser; next: "home" | "profile" | "setup" }>("/auth/oauth/exchange", {
         method: "POST",
