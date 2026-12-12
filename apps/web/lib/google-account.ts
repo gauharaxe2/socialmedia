@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { createRemoteJWKSet, jwtVerify, SignJWT } from "jose";
 import { Client } from "pg";
-import type { AuthUser } from "@snapglint/shared";
+import { foldSearch, type AuthUser } from "@snapglint/shared";
 
 const projectId = process.env.FIREBASE_PROJECT_ID || "snap-glint-axe";
 const jwks = createRemoteJWKSet(
@@ -37,6 +37,7 @@ function authUser(row: {
   displayName: string;
   email: string;
   usernameSet: boolean;
+  bio?: string;
 }): AuthUser {
   return {
     id: row.id,
@@ -44,7 +45,7 @@ function authUser(row: {
     displayName: row.displayName,
     avatarUrl: null,
     isPrivate: false,
-    bio: "",
+    bio: row.bio || "",
     language: "en",
     role: "user",
     counts: { posts: 0, followers: 0, following: 0 },
@@ -123,13 +124,14 @@ async function savePostgres(account: GoogleAccount, linkUserId: string | null) {
   });
 }
 
-function userFromRow(row: { id: string; handle: string; display_name: string; email: string; username_set: boolean }) {
+function userFromRow(row: { id: string; handle: string; display_name: string; email: string; username_set: boolean; bio?: string }) {
   return authUser({
     id: row.id,
     handle: row.handle,
     displayName: row.display_name,
     email: row.email,
     usernameSet: row.username_set !== false,
+    bio: row.bio || "",
   });
 }
 
@@ -146,6 +148,7 @@ async function firestoreUser(account: GoogleAccount, idToken: string) {
       displayName: doc.fields?.displayName?.stringValue || account.name,
       email: doc.fields?.email?.stringValue || account.email || "",
       usernameSet: doc.fields?.usernameSet?.booleanValue === true,
+      bio: doc.fields?.bio?.stringValue || "",
     });
   }
   const handle = `u${account.uid.slice(0, 8).toLowerCase()}`;
@@ -157,6 +160,7 @@ async function firestoreUser(account: GoogleAccount, idToken: string) {
         email: { stringValue: account.email || "" },
         displayName: { stringValue: account.name },
         handle: { stringValue: handle },
+        bio: { stringValue: "" },
         usernameSet: { booleanValue: false },
       },
     }),
@@ -198,5 +202,49 @@ export async function saveGoogleUsername(idToken: string, userId: string, handle
   });
   if (!updated.ok) throw new Error("Could not save that username");
   const account = await readGoogleAccount(idToken);
-  return authUser({ id: userId, handle, displayName: account.name, email: account.email || "", usernameSet: true });
+  const current = await firestoreUser(account, idToken);
+  return authUser({
+    id: userId,
+    handle,
+    displayName: current?.displayName || account.name,
+    email: account.email || "",
+    usernameSet: true,
+    bio: current?.bio || "",
+  });
+}
+
+export async function saveProfileDetails(idToken: string, userId: string, displayName: string, bio: string) {
+  const name = displayName.trim().slice(0, 50);
+  const about = bio.trim().slice(0, 160);
+  if (!name) throw new Error("Name is required");
+  const saved = await withPg(async (db) => {
+    const updated = await db.query(
+      "UPDATE users SET display_name = $2, bio = $3, folded_name = $4 WHERE id = $1 RETURNING *",
+      [userId, name, about, foldSearch(name)],
+    );
+    return updated.rows[0] ? userFromRow(updated.rows[0]) : null;
+  });
+  if (saved) return saved;
+  const url = `${firestoreBase}/users/${userId}?updateMask.fieldPaths=displayName&updateMask.fieldPaths=bio`;
+  const updated = await fetch(url, {
+    method: "PATCH",
+    headers: { Authorization: `Bearer ${idToken}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      fields: {
+        displayName: { stringValue: name },
+        bio: { stringValue: about },
+      },
+    }),
+  });
+  if (!updated.ok) throw new Error("Could not save your profile");
+  const account = await readGoogleAccount(idToken);
+  const current = await firestoreUser(account, idToken);
+  return authUser({
+    id: userId,
+    handle: current?.handle || `u${account.uid.slice(0, 8).toLowerCase()}`,
+    displayName: name,
+    email: current?.email || account.email || "",
+    usernameSet: current?.usernameSet ?? true,
+    bio: about,
+  });
 }
