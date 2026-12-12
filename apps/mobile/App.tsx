@@ -104,8 +104,8 @@ function Login({
   lang: Lang;
   setLang: (lang: Lang) => void;
 }) {
-  const [email, setEmail] = useState("aisha.khan@snapglint.local");
-  const [password, setPassword] = useState("demo1234");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   return (
     <ScrollView contentContainerStyle={styles.pad}>
@@ -157,7 +157,6 @@ function Login({
       >
         <Text style={styles.buttonText}>{t(lang, "logIn")}</Text>
       </Pressable>
-      <Text style={styles.muted}>{t(lang, "demoPassword")}</Text>
     </ScrollView>
   );
 }
