@@ -23,11 +23,21 @@ export function ProfileView({ handle, mine = false }: { handle: string; mine?: b
   const [reason, setReason] = useState<ReportReason>("spam");
 
   async function reload() {
-    const next = await api.user(handle);
-    setProfile(next);
-    const grid = await api.userPosts(handle);
-    setPosts(grid.posts);
-    if (mine) setSaved((await api.saved()).posts);
+    try {
+      const next = await api.user(handle);
+      setProfile(next);
+      const grid = await api.userPosts(handle);
+      setPosts(grid.posts);
+      if (mine) setSaved((await api.saved()).posts);
+    } catch (err) {
+      if (mine && user && user.handle === handle) {
+        setProfile(user);
+        setPosts([]);
+        setSaved([]);
+        return;
+      }
+      throw err;
+    }
   }
 
   useEffect(() => {
