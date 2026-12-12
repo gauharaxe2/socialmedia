@@ -25,6 +25,14 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   transpilePackages: ["@snapglint/shared"],
   eslint: { ignoreDuringBuilds: true },
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [{ key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" }],
+      },
+    ];
+  },
   async rewrites() {
     const api = process.env.API_INTERNAL_URL || "http://127.0.0.1:4000";
     return [{ source: "/backend/:path*", destination: `${api}/:path*` }];

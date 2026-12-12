@@ -183,9 +183,20 @@ export function ProfileView({ handle, mine = false }: { handle: string; mine?: b
                             try {
                               const idToken = await signInWithGoogle();
                               if (!idToken) return;
-                              const session = await api.googleSession(idToken);
+                              const token = localStorage.getItem("snapglint.token");
+                              const response = await fetch("/api/auth/google", {
+                                method: "POST",
+                                headers: {
+                                  "Content-Type": "application/json",
+                                  ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                                },
+                                body: JSON.stringify({ idToken }),
+                              });
+                              const session = (await response.json()) as { token?: string; user?: Parameters<typeof login>[1]; error?: { message?: string } };
+                              if (!response.ok || !session.token || !session.user) throw new Error(session.error?.message || tr("couldNotPublish"));
+                              sessionStorage.setItem("snapglint.google", idToken);
                               login(session.token, session.user);
-                              await refresh();
+                              await refresh().catch(() => undefined);
                             } catch (err) {
                               if (!googleSignInCancelled(err)) toast(err instanceof Error ? err.message : tr("couldNotPublish"));
                             }
