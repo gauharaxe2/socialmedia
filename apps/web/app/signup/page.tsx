@@ -37,7 +37,7 @@ export default function SignupPage() {
           }
         }}
       >
-        <BrandMark href="/" size={64} wordClassName="font-display text-4xl italic leading-none text-gold" />
+        <BrandMark href="/" size={112} />
         <h1 className="mt-4 text-xl">{tr("createAccount")}</h1>
         <label className="mt-5 grid gap-1 text-sm">
           {tr("displayName")}

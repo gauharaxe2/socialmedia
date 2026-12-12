@@ -27,21 +27,22 @@ export default function LandingPage() {
   }, [ready, user, router]);
 
   return (
+    <div className="home-backdrop">
     <main className="mx-auto grid min-h-screen max-w-6xl items-center gap-12 px-6 py-12 lg:grid-cols-2">
       <section>
-        <BrandMark size={168} word={false} />
-        <p className="mt-6 text-xs tracking-[0.22em] text-gold">Axe&apos;s Era</p>
-        <h1 className="mt-3 font-display text-6xl italic text-gold md:text-7xl">{brand.name}</h1>
+        <h1 className="font-normal">
+          <BrandMark size={188} />
+        </h1>
         <p className="mt-4 max-w-md text-lg text-muted">{brand.tagline[lang]}</p>
         <p className="mt-3 max-w-md text-sm text-muted">{tr("feedNote")}</p>
         <div className="mt-8 flex flex-wrap gap-3">
           <Link href="/signup" className="rounded-full bg-gold px-5 py-2.5 font-medium text-navy">
             {tr("signUp")}
           </Link>
-          <Link href="/login" className="rounded-full border border-line px-5 py-2.5">
+          <Link href="/login" className="rounded-full border border-line bg-[#070b14]/70 px-5 py-2.5 backdrop-blur-sm">
             {tr("logIn")}
           </Link>
-          <Link href="/explore" className="rounded-full border border-line px-5 py-2.5">
+          <Link href="/explore" className="rounded-full border border-line bg-[#070b14]/70 px-5 py-2.5 backdrop-blur-sm">
             {tr("explore")}
           </Link>
         </div>
@@ -61,7 +62,7 @@ export default function LandingPage() {
           </button>
         </div>
       </section>
-      <section className="rounded-[2rem] border border-line bg-card p-6 shadow-card">
+      <section className="rounded-[2rem] border border-line bg-card/80 p-6 shadow-card backdrop-blur-md">
         <h2 className="font-display text-3xl">{tr("demoAccounts")}</h2>
         <p className="mt-1 text-sm text-muted">{tr("demoPassword")}</p>
         <div className="mt-5 grid gap-2">
@@ -85,5 +86,6 @@ export default function LandingPage() {
         </div>
       </section>
     </main>
+    </div>
   );
 }

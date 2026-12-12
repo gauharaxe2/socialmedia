@@ -30,7 +30,7 @@ function DevSignIn() {
           }
         }}
       >
-        <BrandMark size={56} wordClassName="font-display text-3xl italic leading-none text-gold" />
+        <BrandMark size={96} />
         <h1 className="mt-4 text-xl">{tr("signInWith", { name: tr(provider) })}</h1>
         <p className="mt-2 text-sm leading-8 text-muted">{tr("oauthDevNote")}</p>
         <label className="mt-4 grid gap-2 text-sm">
