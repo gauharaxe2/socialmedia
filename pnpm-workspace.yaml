@@ -1,0 +1,18 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+
+# Next resolves `react` from inside the pnpm store, then walks up to the single
+# hoisted `@types/react`. That copy is React 18 (the Expo app). Nest React 19
+# types on the React 19 package so the web app and Next share one JSX namespace.
+packageExtensions:
+  react@19:
+    dependencies:
+      "@types/react": "19.3.3"
+  react-dom@19:
+    dependencies:
+      "@types/react-dom": "19.3.0"
+  next:
+    dependencies:
+      "@types/react": "19.3.3"
+      "@types/react-dom": "19.3.0"

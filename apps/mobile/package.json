@@ -1,0 +1,35 @@
+{
+  "name": "@snapglint/mobile",
+  "version": "0.1.0",
+  "private": true,
+  "main": "expo/AppEntry.js",
+  "scripts": {
+    "dev": "expo start",
+    "start": "expo start",
+    "android": "expo start --android",
+    "ios": "expo start --ios",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@snapglint/shared": "workspace:*",
+    "@react-navigation/bottom-tabs": "^7.2.0",
+    "@react-navigation/native": "^7.0.14",
+    "expo": "~52.0.23",
+    "expo-image-picker": "~16.0.4",
+    "expo-status-bar": "~2.0.1",
+    "react": "18.3.1",
+    "react-native": "0.76.5",
+    "react-native-safe-area-context": "4.12.0",
+    "react-native-screens": "~4.4.0"
+  },
+  "turbo": {
+    "build": {
+      "outputs": []
+    }
+  },
+  "devDependencies": {
+    "@types/react": "~18.3.18",
+    "typescript": "^5.7.2"
+  }
+}
