@@ -77,8 +77,6 @@ Password for every seeded account: `demo1234`
 | snapglint@snapglint.local | Snap Glint studio, moderation queue |
 | amina.private@snapglint.local | Private account and a message request |
 
-The landing page has one-tap login for these accounts. Set `NEXT_PUBLIC_SHOW_DEMOS=false` before a public deploy and remove the buttons if you no longer want them on `/` (they are always shown in this MVP so the app can be reviewed immediately).
-
 Language and theme: use **اردو** in the header. The document switches to `dir="rtl"`. Dark is the default; light is the warm paper theme. Navy `#0f172a` and gold `#d4af37` are the accents in both.
 
 ## Checks
