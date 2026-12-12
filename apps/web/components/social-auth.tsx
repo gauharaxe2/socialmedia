@@ -34,8 +34,15 @@ export function SocialAuth() {
               if (provider.id === "google") {
                 const idToken = await signInWithGoogle();
                 if (!idToken) return;
-                const session = await api.googleSession(idToken);
-                login(session.token, session.user);
+                const response = await fetch("/api/auth/google", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ idToken }),
+                });
+                const session = (await response.json()) as { token?: string; user?: { usernameSet: boolean }; error?: { message?: string } };
+                if (!response.ok || !session.token || !session.user) throw new Error(session.error?.message || tr("couldNotPublish"));
+                sessionStorage.setItem("snapglint.google", idToken);
+                login(session.token, session.user as Parameters<typeof login>[1]);
                 router.push(session.user.usernameSet ? "/home" : "/setup-username");
                 return;
               }

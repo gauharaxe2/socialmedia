@@ -10,7 +10,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 export default function SetupUsernamePage() {
-  const { user, refresh } = useSession();
+  const { user, refresh, login } = useSession();
   const tr = useT();
   const router = useRouter();
   const [handle, setHandle] = useState("");
@@ -33,6 +33,20 @@ export default function SetupUsernamePage() {
         onSubmit={async (event) => {
           event.preventDefault();
           try {
+            const google = sessionStorage.getItem("snapglint.google");
+            if (google) {
+              const token = localStorage.getItem("snapglint.token") || "";
+              const response = await fetch("/api/auth/username", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, "x-google-token": google },
+                body: JSON.stringify({ handle }),
+              });
+              const updated = await response.json();
+              if (!response.ok) throw new Error(updated.error?.message || tr("couldNotPublish"));
+              login(token, updated);
+              router.replace("/profile");
+              return;
+            }
             await api.setUsername(handle);
             await refresh();
             router.replace("/profile");
