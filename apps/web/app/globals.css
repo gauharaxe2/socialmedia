@@ -59,6 +59,21 @@ button {
   font: inherit;
 }
 
+.home-backdrop {
+  --bg: 11 15 25;
+  --card: 17 24 39;
+  --ink: 248 250 252;
+  --muted: 203 213 225;
+  --line: 71 85 105;
+  color: rgb(var(--ink));
+  background-color: #070b14;
+  background-image: url("/home-bg.png");
+  background-repeat: no-repeat;
+  background-position: right center;
+  background-size: cover;
+  background-attachment: fixed;
+}
+
 .gold-ring {
   background: conic-gradient(from 200deg, #f6e7a6, #d4af37, #8a6a1a, #f6e7a6);
 }
