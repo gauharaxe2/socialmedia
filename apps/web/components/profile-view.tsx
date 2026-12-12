@@ -243,12 +243,32 @@ export function ProfileView({ handle, mine = false }: { handle: string; mine?: b
           onSubmit={async (event) => {
             event.preventDefault();
             const form = new FormData(event.currentTarget);
-            const next = await api.updateMe({
-              displayName: String(form.get("displayName") || ""),
-              bio: String(form.get("bio") || ""),
-            });
-            setProfile(next);
-            setEditing(false);
+            const displayName = String(form.get("displayName") || "");
+            const bio = String(form.get("bio") || "");
+            try {
+              let next: PublicUser;
+              try {
+                next = await api.updateMe({ displayName, bio });
+              } catch (err) {
+                const google = sessionStorage.getItem("snapglint.google");
+                const token = localStorage.getItem("snapglint.token") || "";
+                if (!google) throw err;
+                const response = await fetch("/api/auth/profile", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, "x-google-token": google },
+                  body: JSON.stringify({ displayName, bio }),
+                });
+                const saved = await response.json();
+                if (!response.ok) throw new Error(saved.error?.message || tr("couldNotPublish"));
+                next = saved;
+              }
+              setProfile({ ...profile, ...next, displayName, bio });
+              const token = localStorage.getItem("snapglint.token");
+              if (token && user) login(token, { ...user, ...next, displayName, bio });
+              setEditing(false);
+            } catch (err) {
+              toast(err instanceof Error ? err.message : tr("couldNotPublish"));
+            }
           }}
         >
           <input name="displayName" defaultValue={profile.displayName} className="rounded-2xl border border-line bg-transparent px-3 py-2" />
