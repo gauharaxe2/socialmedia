@@ -12,7 +12,11 @@ export function cardFor(user: UserRow): UserCard {
     id: user.id,
     handle: user.handle,
     displayName: user.display_name,
-    avatarUrl: user.avatar_key ? signedMediaUrl(user.avatar_key, null) : null,
+    avatarUrl: user.avatar_key
+      ? user.avatar_key.startsWith("http")
+        ? user.avatar_key
+        : signedMediaUrl(user.avatar_key, null)
+      : null,
     isPrivate: user.is_private,
   };
 }

@@ -3,6 +3,7 @@
 import { useSession } from "@/components/providers";
 import { useT } from "@/components/ui";
 import { api } from "@/lib/api";
+import { publishPhotoCloud } from "@/lib/upload-cloud";
 import { ApiClientError, type Lang } from "@snapglint/shared";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -88,9 +89,18 @@ export default function CreatePage() {
               router.push("/home");
               return;
             }
-            const uploaded = [];
-            for (const file of files) uploaded.push(await api.uploadMedia(file, file.name));
-            await api.createPost({ caption, mediaIds: uploaded.map((item) => item.id), language });
+            try {
+              const uploaded = [];
+              for (const file of files) uploaded.push(await api.uploadMedia(file, file.name));
+              await api.createPost({ caption, mediaIds: uploaded.map((item) => item.id), language });
+            } catch (err) {
+              if (!files[0].type.startsWith("image/")) throw err;
+              await publishPhotoCloud(files[0], caption, {
+                handle: user.handle,
+                displayName: user.displayName,
+                avatarUrl: user.avatarUrl,
+              });
+            }
             router.push("/home");
           } catch (err) {
             setError(err instanceof ApiClientError ? err.message : tr("couldNotPublish"));

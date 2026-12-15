@@ -5,6 +5,7 @@ import { useSession } from "@/components/providers";
 import { StoryBar } from "@/components/stories";
 import { useT } from "@/components/ui";
 import { api } from "@/lib/api";
+import { loadCloudPosts } from "@/lib/upload-cloud";
 import type { FeedItem, PostCard as Post } from "@snapglint/shared";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
@@ -17,9 +18,15 @@ export default function HomePage() {
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async (next?: string | null) => {
-    const feed = await api.feed(next);
-    setItems((current) => (next ? [...current, ...feed.items.filter((item) => item.kind === "post")] : feed.items));
-    setCursor(feed.nextCursor);
+    try {
+      const feed = await api.feed(next);
+      setItems((current) => (next ? [...current, ...feed.items.filter((item) => item.kind === "post")] : feed.items));
+      setCursor(feed.nextCursor);
+    } catch {
+      const posts = await loadCloudPosts();
+      setItems(posts.map((post) => ({ kind: "post" as const, post })));
+      setCursor(null);
+    }
     setLoading(false);
   }, []);
 
