@@ -18,9 +18,10 @@ export default function LandingPage() {
   }, [ready, user, router]);
 
   return (
-    <div className="home-backdrop">
-    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center px-6 py-6">
-      <section>
+    <div className="home-backdrop flex min-h-full flex-1 flex-col">
+    <main className="flex min-h-full flex-1 flex-col">
+      <section className="relative flex flex-1 flex-col justify-center">
+        <div className="mx-auto w-full max-w-xl px-6 py-6">
         <h1 className="font-normal">
           <BrandMark size={188} />
         </h1>
@@ -52,6 +53,15 @@ export default function LandingPage() {
             {theme === "dark" ? tr("light") : tr("dark")}
           </button>
         </div>
+        </div>
+        <a
+          href="https://www.gauharaxe.org"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="absolute bottom-4 end-4 inline-flex items-center rounded-full border border-line bg-[#070b14]/70 px-3 py-1.5 text-xs text-muted backdrop-blur-sm hover:border-gold hover:text-gold"
+        >
+          powered by: Axe&apos;s Era Enterprises
+        </a>
       </section>
     </main>
     </div>
