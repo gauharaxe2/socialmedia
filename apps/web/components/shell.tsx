@@ -38,9 +38,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
     return (
       <div className="flex min-h-screen flex-col">
         <div className="flex min-h-0 flex-1 flex-col">{children}</div>
-        <footer className="flex justify-center px-4 py-4">
-          <PoweredBy />
-        </footer>
+        {pathname === "/" ? null : (
+          <footer className="flex justify-center px-4 py-4">
+            <PoweredBy />
+          </footer>
+        )}
       </div>
     );
   }
