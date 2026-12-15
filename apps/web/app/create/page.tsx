@@ -4,7 +4,7 @@ import { useSession } from "@/components/providers";
 import { useT } from "@/components/ui";
 import { api } from "@/lib/api";
 import { publishPhotoCloud } from "@/lib/upload-cloud";
-import { ApiClientError, type Lang } from "@snapglint/shared";
+import type { Lang } from "@snapglint/shared";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -103,7 +103,7 @@ export default function CreatePage() {
             }
             router.push("/home");
           } catch (err) {
-            setError(err instanceof ApiClientError ? err.message : tr("couldNotPublish"));
+            setError(err instanceof Error ? err.message : tr("couldNotPublish"));
           } finally {
             setBusy(false);
           }

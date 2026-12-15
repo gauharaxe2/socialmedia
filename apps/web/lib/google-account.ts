@@ -38,12 +38,13 @@ function authUser(row: {
   email: string;
   usernameSet: boolean;
   bio?: string;
+  avatarUrl?: string | null;
 }): AuthUser {
   return {
     id: row.id,
     handle: row.handle,
     displayName: row.displayName,
-    avatarUrl: null,
+    avatarUrl: row.avatarUrl || null,
     isPrivate: false,
     bio: row.bio || "",
     language: "en",
@@ -149,6 +150,7 @@ async function firestoreUser(account: GoogleAccount, idToken: string) {
       email: doc.fields?.email?.stringValue || account.email || "",
       usernameSet: doc.fields?.usernameSet?.booleanValue === true,
       bio: doc.fields?.bio?.stringValue || "",
+      avatarUrl: doc.fields?.avatarUrl?.stringValue || null,
     });
   }
   const handle = `u${account.uid.slice(0, 8).toLowerCase()}`;
@@ -210,6 +212,7 @@ export async function saveGoogleUsername(idToken: string, userId: string, handle
     email: account.email || "",
     usernameSet: true,
     bio: current?.bio || "",
+    avatarUrl: current?.avatarUrl || null,
   });
 }
 
@@ -246,5 +249,6 @@ export async function saveProfileDetails(idToken: string, userId: string, displa
     email: current?.email || account.email || "",
     usernameSet: current?.usernameSet ?? true,
     bio: about,
+    avatarUrl: current?.avatarUrl || null,
   });
 }
