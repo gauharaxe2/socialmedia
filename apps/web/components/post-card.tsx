@@ -68,7 +68,9 @@ export function PostCard({ post, onChange }: { post: Post; onChange?: (post: Pos
             {post.author.displayName}
           </Link>
           <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted">
-            <span dir="ltr">@{post.author.handle}</span>
+            <Link href={`/u/${post.author.handle}`} dir="ltr">
+              @{post.author.handle}
+            </Link>
             <span>{when(lang, post.createdAt)}</span>
           </p>
         </div>
@@ -134,7 +136,9 @@ export function PostCard({ post, onChange }: { post: Post; onChange?: (post: Pos
           {media.kind === "video" ? (
             <video src={media.url} controls playsInline className="aspect-[4/5] w-full bg-black object-contain" />
           ) : (
-            <img src={media.url} alt="" className="aspect-[4/5] w-full object-cover" />
+            <Link href={`/u/${post.author.handle}`} className="block">
+              <img src={media.url} alt="" className="aspect-[4/5] w-full object-cover" />
+            </Link>
           )}
           {post.media.length > 1 ? (
             <>

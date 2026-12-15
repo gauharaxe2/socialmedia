@@ -25,6 +25,11 @@ export function ProfileView({ handle, mine = false }: { handle: string; mine?: b
   const [reason, setReason] = useState<ReportReason>("spam");
 
   async function reload() {
+    const cloud = cloudProfile(handle).catch(() => null);
+    if (user && user.handle === handle) {
+      setProfile(user);
+      setError("");
+    }
     try {
       const next = await api.user(handle);
       setProfile(next);
@@ -32,7 +37,7 @@ export function ProfileView({ handle, mine = false }: { handle: string; mine?: b
       setPosts(grid.posts);
       if (mine) setSaved((await api.saved()).posts);
     } catch (err) {
-      if (mine && user && user.handle === handle) {
+      if (user && user.handle === handle) {
         const cloudPosts = await loadCloudPosts()
           .then((items) => items.filter((post) => post.author.handle === handle))
           .catch(() => []);
@@ -46,11 +51,12 @@ export function ProfileView({ handle, mine = false }: { handle: string; mine?: b
         await savePublicProfile({ handle: user.handle, displayName: user.displayName, avatarUrl, bio: user.bio }).catch(() => undefined);
         return;
       }
-      const found = await cloudProfile(handle).catch(() => null);
+      const found = await cloud;
       if (found) {
         setProfile(found.user);
         setPosts(found.posts);
         setSaved([]);
+        setError("");
         return;
       }
       throw err;
@@ -59,11 +65,12 @@ export function ProfileView({ handle, mine = false }: { handle: string; mine?: b
 
   useEffect(() => {
     setUsername(handle);
+    setError("");
     reload().catch((err) => setError(err instanceof ApiClientError ? err.message : tr("unavailable")));
     const oauthError = new URLSearchParams(window.location.search).get("oauth_error");
     if (oauthError === "taken") toast(tr("oauthTaken"));
     if (oauthError === "failed") toast(tr("couldNotPublish"));
-  }, [handle]);
+  }, [handle, user?.id]);
 
   if (error) return <main className="p-8">{error}</main>;
   if (!profile) return <main className="p-8 text-muted">{tr("profile")}</main>;
