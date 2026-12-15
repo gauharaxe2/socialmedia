@@ -1,7 +1,8 @@
 "use client";
 
 import { googleSignInCancelled, signInWithGoogle } from "@/lib/firebase";
-import { loadCloudPosts, loadOwnAvatar, uploadAvatarCloud } from "@/lib/upload-cloud";
+import { cloudProfile } from "@/lib/search-cloud";
+import { loadCloudPosts, loadOwnAvatar, savePublicProfile, uploadAvatarCloud } from "@/lib/upload-cloud";
 import { useSession } from "./providers";
 import { Avatar, copyLink, useT } from "./ui";
 import { api } from "@/lib/api";
@@ -42,6 +43,14 @@ export function ProfileView({ handle, mine = false }: { handle: string; mine?: b
         setSaved([]);
         const token = localStorage.getItem("snapglint.token");
         if (token && avatarUrl && avatarUrl !== user.avatarUrl) login(token, { ...user, avatarUrl });
+        await savePublicProfile({ handle: user.handle, displayName: user.displayName, avatarUrl, bio: user.bio }).catch(() => undefined);
+        return;
+      }
+      const found = await cloudProfile(handle).catch(() => null);
+      if (found) {
+        setProfile(found.user);
+        setPosts(found.posts);
+        setSaved([]);
         return;
       }
       throw err;
@@ -274,6 +283,7 @@ export function ProfileView({ handle, mine = false }: { handle: string; mine?: b
               setProfile({ ...profile, ...next, displayName, bio, avatarUrl });
               const token = localStorage.getItem("snapglint.token");
               if (token && user) login(token, { ...user, ...next, displayName, bio, avatarUrl });
+              await savePublicProfile({ handle: profile.handle, displayName, avatarUrl, bio }).catch(() => undefined);
               setEditing(false);
             } catch (err) {
               toast(err instanceof Error ? err.message : tr("couldNotPublish"));
@@ -305,6 +315,7 @@ export function ProfileView({ handle, mine = false }: { handle: string; mine?: b
                     setProfile(next);
                     const token = localStorage.getItem("snapglint.token");
                     if (token && user) login(token, { ...user, avatarUrl });
+                    await savePublicProfile({ handle: profile.handle, displayName: profile.displayName, avatarUrl, bio: profile.bio }).catch(() => undefined);
                   }
                 } catch (err) {
                   toast(err instanceof Error ? err.message : tr("couldNotPublish"));

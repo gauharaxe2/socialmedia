@@ -2,6 +2,8 @@
 
 import { useT } from "@/components/ui";
 import { api } from "@/lib/api";
+import { searchCloud } from "@/lib/search-cloud";
+import { loadCloudPosts } from "@/lib/upload-cloud";
 import type { PostCard, SearchResponse } from "@snapglint/shared";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -16,17 +18,36 @@ function ExploreInner() {
   const [search, setSearch] = useState<SearchResponse | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
 
+  async function runSearch(value: string) {
+    const trimmed = value.trim();
+    if (!trimmed) {
+      setSearch(null);
+      return;
+    }
+    try {
+      setSearch(await api.search(trimmed));
+    } catch {
+      setSearch(await searchCloud(trimmed));
+    }
+  }
+
   useEffect(() => {
-    api.explore().then((feed) => {
-      setPosts(feed.items.flatMap((item) => (item.kind === "post" ? [item.post] : [])));
-      setCursor(feed.nextCursor);
-    });
+    api
+      .explore()
+      .then((feed) => {
+        setPosts(feed.items.flatMap((item) => (item.kind === "post" ? [item.post] : [])));
+        setCursor(feed.nextCursor);
+      })
+      .catch(async () => {
+        setPosts(await loadCloudPosts().catch(() => []));
+        setCursor(null);
+      });
   }, []);
 
   useEffect(() => {
     if (!initial) return;
     setQuery(initial);
-    api.search(initial).then(setSearch);
+    runSearch(initial).catch(() => setSearch({ users: [], hashtags: [], posts: [] }));
   }, [initial]);
 
   return (
@@ -35,11 +56,7 @@ function ExploreInner() {
         className="sticky top-16 z-10 md:top-4"
         onSubmit={async (event) => {
           event.preventDefault();
-          if (!query.trim()) {
-            setSearch(null);
-            return;
-          }
-          setSearch(await api.search(query.trim()));
+          await runSearch(query);
         }}
       >
         <input
@@ -69,7 +86,7 @@ function ExploreInner() {
                   className="rounded-full bg-gold/15 px-3 py-1 text-sm text-gold"
                   onClick={async () => {
                     setQuery(`#${tag.tag}`);
-                    setSearch(await api.search(`#${tag.tag}`));
+                    await runSearch(`#${tag.tag}`);
                   }}
                 >
                   #{tag.tag} · {tag.count}
