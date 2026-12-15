@@ -1,6 +1,7 @@
 "use client";
 
 import { googleSignInCancelled, signInWithGoogle } from "@/lib/firebase";
+import { loadCloudPosts, uploadAvatarCloud } from "@/lib/upload-cloud";
 import { useSession } from "./providers";
 import { Avatar, copyLink, useT } from "./ui";
 import { api } from "@/lib/api";
@@ -32,7 +33,7 @@ export function ProfileView({ handle, mine = false }: { handle: string; mine?: b
     } catch (err) {
       if (mine && user && user.handle === handle) {
         setProfile(user);
-        setPosts([]);
+        setPosts(await loadCloudPosts().then((posts) => posts.filter((post) => post.author.handle === handle)).catch(() => []));
         setSaved([]);
         return;
       }
@@ -282,8 +283,24 @@ export function ProfileView({ handle, mine = false }: { handle: string; mine?: b
               onChange={async (event) => {
                 const file = event.target.files?.[0];
                 if (!file) return;
-                const next = await api.uploadAvatar(file, file.name);
-                setProfile(next);
+                try {
+                  let avatarUrl = profile.avatarUrl;
+                  try {
+                    const next = await api.uploadAvatar(file, file.name);
+                    avatarUrl = next.avatarUrl;
+                    setProfile(next);
+                    const token = localStorage.getItem("snapglint.token");
+                    if (token && user) login(token, { ...user, avatarUrl: next.avatarUrl });
+                  } catch {
+                    avatarUrl = await uploadAvatarCloud(file);
+                    const next = { ...profile, avatarUrl };
+                    setProfile(next);
+                    const token = localStorage.getItem("snapglint.token");
+                    if (token && user) login(token, { ...user, avatarUrl });
+                  }
+                } catch (err) {
+                  toast(err instanceof Error ? err.message : tr("couldNotPublish"));
+                }
               }}
             />
           </label>
