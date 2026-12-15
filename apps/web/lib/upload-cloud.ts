@@ -61,6 +61,21 @@ export async function loadCloudPosts() {
     .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
 }
 
+export async function savePublicProfile(profile: { handle: string; displayName: string; avatarUrl: string | null; bio?: string }) {
+  const account = await signedInGoogleUser();
+  if (!account || !profile.handle || !profile.displayName) return;
+  await setDoc(
+    doc(firebaseDb(), "profiles", account.uid),
+    {
+      handle: profile.handle,
+      displayName: profile.displayName.slice(0, 50),
+      avatarUrl: profile.avatarUrl || "",
+      bio: (profile.bio || "").slice(0, 160),
+    },
+    { merge: true },
+  );
+}
+
 export async function loadOwnAvatar() {
   const account = await signedInGoogleUser();
   if (!account) return null;
@@ -119,6 +134,7 @@ export async function publishPhotoCloud(
       imageUrl,
       createdAt,
     });
+    await savePublicProfile(author).catch(() => undefined);
     return post;
   }
   const body = new FormData();
