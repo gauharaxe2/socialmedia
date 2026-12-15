@@ -53,12 +53,23 @@ function asPost(id: string, data: Record<string, unknown>): PostCard | null {
   };
 }
 
-export async function loadCloudPosts() {
-  const snap = await getDocs(collection(firebaseDb(), "posts"));
-  return snap.docs
-    .map((item) => asPost(item.id, item.data()))
-    .filter((post): post is PostCard => Boolean(post))
-    .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+let cloudPostsCache: { at: number; posts: Promise<PostCard[]> } | null = null;
+
+export function loadCloudPosts() {
+  if (cloudPostsCache && Date.now() - cloudPostsCache.at < 60_000) return cloudPostsCache.posts;
+  const posts = getDocs(collection(firebaseDb(), "posts"))
+    .then((snap) =>
+      snap.docs
+        .map((item) => asPost(item.id, item.data()))
+        .filter((post): post is PostCard => Boolean(post))
+        .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)),
+    )
+    .catch((error) => {
+      cloudPostsCache = null;
+      throw error;
+    });
+  cloudPostsCache = { at: Date.now(), posts };
+  return posts;
 }
 
 export async function savePublicProfile(profile: { handle: string; displayName: string; avatarUrl: string | null; bio?: string }) {
