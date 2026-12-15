@@ -17,7 +17,7 @@ function DevSignIn() {
   const [error, setError] = useState("");
 
   return (
-    <main className="mx-auto grid min-h-screen max-w-md place-items-center px-6">
+    <main className="mx-auto grid w-full max-w-md flex-1 place-items-center px-6">
       <form
         className="w-full rounded-[2rem] border border-line bg-card p-6 shadow-card"
         onSubmit={async (event) => {

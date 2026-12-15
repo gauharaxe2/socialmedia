@@ -29,7 +29,7 @@ function FinishSignIn() {
   }, [code]);
 
   return (
-    <main className="grid min-h-screen place-items-center px-6">
+    <main className="grid w-full flex-1 place-items-center px-6">
       <p className={error ? "text-red-400" : "text-muted"}>{error || tr("logIn")}</p>
     </main>
   );

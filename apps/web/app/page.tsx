@@ -19,7 +19,7 @@ export default function LandingPage() {
 
   return (
     <div className="home-backdrop">
-    <main className="mx-auto flex min-h-screen max-w-xl flex-col justify-center px-6 py-12">
+    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center px-6 py-6">
       <section>
         <h1 className="font-normal">
           <BrandMark size={188} />

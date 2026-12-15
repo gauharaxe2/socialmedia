@@ -15,13 +15,35 @@ const links = [
   { href: "/profile", key: "profile" as const, icon: "user" as const },
 ];
 
+function PoweredBy() {
+  return (
+    <a
+      href="https://www.gauharaxe.org"
+      target="_blank"
+      rel="noopener noreferrer"
+      className="inline-flex items-center rounded-full border border-line bg-card px-3 py-1.5 text-xs text-muted hover:border-gold hover:text-gold"
+    >
+      powered by: Axe&apos;s Era Enterprises
+    </a>
+  );
+}
+
 export function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { user, lang, setLang, theme, setTheme } = useSession();
   const tr = useT();
   const bare = pathname === "/" || pathname === "/login" || pathname === "/signup" || pathname.startsWith("/auth/");
 
-  if (bare) return <>{children}</>;
+  if (bare) {
+    return (
+      <div className="flex min-h-screen flex-col">
+        <div className="flex min-h-0 flex-1 flex-col">{children}</div>
+        <footer className="flex justify-center px-4 py-4">
+          <PoweredBy />
+        </footer>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen">
@@ -70,9 +92,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <Link href="/guidelines" className="text-muted">
               {tr("guidelines")}
             </Link>
+            <PoweredBy />
           </div>
         </aside>
-        <div className="min-w-0 pb-24 md:pb-8">
+        <div className="min-w-0 pb-36 md:pb-8">
           <header className="sticky top-0 z-20 flex items-center justify-between border-b border-line bg-bg/90 px-4 py-3 backdrop-blur md:hidden">
             <BrandMark href={user ? "/home" : "/"} size={52} />
             <div className="flex items-center gap-2">
@@ -87,6 +110,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
           {children}
         </div>
       </div>
+      <footer className="fixed inset-x-0 bottom-16 z-20 flex justify-center px-3 md:hidden">
+        <PoweredBy />
+      </footer>
       <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-bg/95 px-2 py-2 backdrop-blur md:hidden">
         {links.map((link) => {
           const active = pathname === link.href || pathname.startsWith(`${link.href}/`);
