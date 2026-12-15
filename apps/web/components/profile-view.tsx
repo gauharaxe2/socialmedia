@@ -1,7 +1,7 @@
 "use client";
 
 import { googleSignInCancelled, signInWithGoogle } from "@/lib/firebase";
-import { loadCloudPosts, uploadAvatarCloud } from "@/lib/upload-cloud";
+import { loadCloudPosts, loadOwnAvatar, uploadAvatarCloud } from "@/lib/upload-cloud";
 import { useSession } from "./providers";
 import { Avatar, copyLink, useT } from "./ui";
 import { api } from "@/lib/api";
@@ -32,9 +32,16 @@ export function ProfileView({ handle, mine = false }: { handle: string; mine?: b
       if (mine) setSaved((await api.saved()).posts);
     } catch (err) {
       if (mine && user && user.handle === handle) {
-        setProfile(user);
-        setPosts(await loadCloudPosts().then((posts) => posts.filter((post) => post.author.handle === handle)).catch(() => []));
+        const cloudPosts = await loadCloudPosts()
+          .then((items) => items.filter((post) => post.author.handle === handle))
+          .catch(() => []);
+        const avatarUrl = (await loadOwnAvatar().catch(() => null)) || user.avatarUrl;
+        const next = { ...user, avatarUrl, counts: { ...user.counts, posts: cloudPosts.length } };
+        setProfile(next);
+        setPosts(cloudPosts);
         setSaved([]);
+        const token = localStorage.getItem("snapglint.token");
+        if (token && avatarUrl && avatarUrl !== user.avatarUrl) login(token, { ...user, avatarUrl });
         return;
       }
       throw err;
@@ -263,9 +270,10 @@ export function ProfileView({ handle, mine = false }: { handle: string; mine?: b
                 if (!response.ok) throw new Error(saved.error?.message || tr("couldNotPublish"));
                 next = saved;
               }
-              setProfile({ ...profile, ...next, displayName, bio });
+              const avatarUrl = next.avatarUrl || profile.avatarUrl;
+              setProfile({ ...profile, ...next, displayName, bio, avatarUrl });
               const token = localStorage.getItem("snapglint.token");
-              if (token && user) login(token, { ...user, ...next, displayName, bio });
+              if (token && user) login(token, { ...user, ...next, displayName, bio, avatarUrl });
               setEditing(false);
             } catch (err) {
               toast(err instanceof Error ? err.message : tr("couldNotPublish"));

@@ -1,5 +1,6 @@
-import { getApp, getApps, initializeApp } from "firebase/app";
+import { getApp, getApps, initializeApp, type FirebaseApp } from "firebase/app";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect } from "firebase/auth";
+import { getFirestore } from "firebase/firestore";
 
 const firebaseConfig = {
   apiKey: "AIzaSyC_boYHki9htQPFsLMZ_DdAuI7cHmzrMUw",
@@ -11,9 +12,16 @@ const firebaseConfig = {
   storageBucket: "snap-glint-axe.firebasestorage.app",
 };
 
+export function firebaseApp(): FirebaseApp {
+  return getApps().length ? getApp() : initializeApp(firebaseConfig);
+}
+
 export function firebaseAuth() {
-  const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
-  return getAuth(app);
+  return getAuth(firebaseApp());
+}
+
+export function firebaseDb() {
+  return getFirestore(firebaseApp(), "snapglint");
 }
 
 export function googleSignInCancelled(error: unknown) {
