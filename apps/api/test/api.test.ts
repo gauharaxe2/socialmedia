@@ -179,6 +179,34 @@ describe("API", () => {
     expect(file.headers["content-type"]).toContain("image/png");
   });
 
+  it("shows media from people you follow and from at most five suggestions", async () => {
+    const aisha = await signup("aisha");
+    const omar = await signup("omar");
+    await app.inject({
+      method: "POST",
+      url: "/users/omar/follow",
+      headers: { authorization: `Bearer ${aisha.token}` },
+    });
+    const followed = await publish(omar.token, "From someone followed", [(await upload(omar.token)).id]);
+    const suggested: string[] = [];
+    for (let index = 1; index <= 5; index += 1) {
+      const person = await signup(`suggest${index}`);
+      suggested.push(await publish(person.token, `Suggested ${index}`, [(await upload(person.token)).id]).then((post) => post.id));
+    }
+    const outside = await signup("outside");
+    const hidden = await publish(outside.token, "Not in the suggestion set", [(await upload(outside.token)).id]);
+    await cache.reset();
+
+    const feed = await app.inject({ url: "/feed", headers: { authorization: `Bearer ${aisha.token}` } });
+    const posts = feed.json().items.filter((item: { kind: string }) => item.kind === "post");
+    const ids = posts.map((item: { post: { id: string } }) => item.post.id);
+    expect(ids).toContain(followed.id);
+    expect(ids).toEqual(expect.arrayContaining(suggested));
+    expect(ids).not.toContain(hidden.id);
+    expect(posts.find((item: { post: { id: string } }) => item.post.id === followed.id).source).toBe("following");
+    expect(posts.find((item: { post: { id: string } }) => item.post.id === suggested[0]).source).toBe("suggested");
+  });
+
   it("hides private posts until a follow request is accepted, and hides blocked accounts", async () => {
     const viewer = await signup("viewer");
     const quiet = await signup("quiet");

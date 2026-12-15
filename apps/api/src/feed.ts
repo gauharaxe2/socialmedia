@@ -152,14 +152,37 @@ export async function storyRings(userId: string): Promise<StoryRing[]> {
   return list;
 }
 
+async function audienceIds(viewerId: string | null) {
+  if (!viewerId) {
+    const popular = await q<{ id: string }>(
+      `SELECT u.id FROM users u
+       WHERE u.banned = false AND u.is_private = false
+       ORDER BY (
+         SELECT count(*) FROM follows f WHERE f.followee_id = u.id AND f.status = 'accepted'
+       ) DESC, u.created_at ASC
+       LIMIT 5`,
+    );
+    return popular.map((row) => row.id);
+  }
+  const followed = await q<{ id: string }>(
+    `SELECT followee_id AS id FROM follows WHERE follower_id = $1 AND status = 'accepted'`,
+    [viewerId],
+  );
+  const suggested = await suggestedAccounts(viewerId);
+  return [...new Set([viewerId, ...followed.map((row) => row.id), ...suggested.map((person) => person.id)])];
+}
+
 export async function rankedExplore(viewer: UserRow | null, limit: number, offset: number) {
+  const authors = await audienceIds(viewer?.id ?? null);
+  if (!authors.length) return { rows: [], nextOffset: null };
   const rows = await q<PostRow>(
     `SELECT p.* FROM posts p
      JOIN users u ON u.id = p.author_id
      WHERE p.moderation_status = 'approved'
        AND p.visibility = 'public'
        AND u.banned = false
-       AND u.is_private = false
+       AND (u.is_private = false OR p.author_id = $1)
+       AND p.author_id = ANY($2::uuid[])
        AND ($1::uuid IS NULL OR NOT EXISTS (
          SELECT 1 FROM blocks b
          WHERE (b.blocker_id = $1 AND b.blocked_id = p.author_id)
@@ -167,7 +190,7 @@ export async function rankedExplore(viewer: UserRow | null, limit: number, offse
        ))
      ORDER BY p.created_at DESC
      LIMIT 120`,
-    [viewer?.id ?? null],
+    [viewer?.id ?? null, authors],
   );
   const lang = viewer?.language ?? "en";
   const ranked = [...rows].sort(
@@ -252,11 +275,32 @@ export async function adsMeta(): Promise<AdsMeta> {
   };
 }
 
+async function suggestionPosts(userId: string) {
+  const people = await suggestedAccounts(userId);
+  const ids = people.map((person) => person.id);
+  if (!ids.length) return [];
+  return q<PostRow>(
+    `SELECT p.* FROM posts p
+     WHERE p.moderation_status = 'approved'
+       AND p.visibility = 'public'
+       AND p.author_id = ANY($1::uuid[])
+     ORDER BY p.created_at DESC
+     LIMIT 12`,
+    [ids],
+  );
+}
+
 export async function buildFeed(user: UserRow, cursor: { at: string; id: string } | null, limit: number) {
   const home = await loadHome(user.id, cursor, limit);
   const posts = await hydratePosts(home.rows, user.id);
-  const items: FeedItem[] = posts.map((post) => ({ kind: "post", post }));
+  const items: FeedItem[] = posts.map((post) => ({ kind: "post", post, source: "following" }));
   if (!cursor) {
+    const seen = new Set(home.rows.map((row) => row.id));
+    const extra = await hydratePosts(
+      (await suggestionPosts(user.id)).filter((row) => !seen.has(row.id)),
+      user.id,
+    );
+    items.push(...extra.map((post) => ({ kind: "post" as const, post, source: "suggested" as const })));
     const [rings, following] = await Promise.all([
       storyRings(user.id),
       q<{ n: number }>(`SELECT count(*)::int AS n FROM follows WHERE follower_id = $1 AND status = 'accepted'`, [

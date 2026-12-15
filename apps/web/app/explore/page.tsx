@@ -1,15 +1,17 @@
 "use client";
 
+import { useSession } from "@/components/providers";
 import { useT } from "@/components/ui";
 import { api } from "@/lib/api";
+import { audiencePosts } from "@/lib/audience";
 import { searchCloud } from "@/lib/search-cloud";
-import { loadCloudPosts } from "@/lib/upload-cloud";
 import type { PostCard, SearchResponse } from "@snapglint/shared";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 
 function ExploreInner() {
+  const { user } = useSession();
   const tr = useT();
   const params = useSearchParams();
   const initial = params.get("q") || "";
@@ -39,10 +41,11 @@ function ExploreInner() {
         setCursor(feed.nextCursor);
       })
       .catch(async () => {
-        setPosts(await loadCloudPosts().catch(() => []));
+        const audience = await audiencePosts(user?.handle ?? null);
+        setPosts([...audience.followingPosts, ...audience.suggestedPosts]);
         setCursor(null);
       });
-  }, []);
+  }, [user?.handle]);
 
   useEffect(() => {
     if (!initial) return;
