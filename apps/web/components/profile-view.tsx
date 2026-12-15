@@ -1,6 +1,7 @@
 "use client";
 
 import { googleSignInCancelled, signInWithGoogle } from "@/lib/firebase";
+import { rememberFollow } from "@/lib/audience";
 import { cloudProfile } from "@/lib/search-cloud";
 import { loadCloudPosts, loadOwnAvatar, savePublicProfile, uploadAvatarCloud } from "@/lib/upload-cloud";
 import { useSession } from "./providers";
@@ -120,8 +121,24 @@ export function ProfileView({ handle, mine = false }: { handle: string; mine?: b
                       toast(tr("loginToContinue"));
                       return;
                     }
-                    const next = profile.viewer?.following || profile.viewer?.followStatus === "pending" ? await api.unfollow(profile.handle) : await api.follow(profile.handle);
-                    setProfile(next);
+                    const followingNow = Boolean(profile.viewer?.following || profile.viewer?.followStatus === "pending");
+                    try {
+                      const next = followingNow ? await api.unfollow(profile.handle) : await api.follow(profile.handle);
+                      setProfile(next);
+                      await rememberFollow(profile.handle, !followingNow).catch(() => undefined);
+                    } catch {
+                      await rememberFollow(profile.handle, !followingNow);
+                      setProfile({
+                        ...profile,
+                        viewer: {
+                          following: !followingNow,
+                          followStatus: !followingNow ? "accepted" : "none",
+                          blocked: profile.viewer?.blocked ?? false,
+                          muted: profile.viewer?.muted ?? false,
+                          isSelf: false,
+                        },
+                      });
+                    }
                   }}
                 >
                   {profile.viewer?.followStatus === "accepted" ? tr("following") : profile.viewer?.followStatus === "pending" ? tr("requested") : tr("follow")}

@@ -158,6 +158,7 @@ export type StoryTrayItem = {
 export type PostFeedItem = {
   kind: "post";
   post: PostCard;
+  source?: "following" | "suggested";
 };
 
 export type FeedItem = PostFeedItem | StoryTrayItem | SuggestedItem | AdSlotItem;

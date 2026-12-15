@@ -5,7 +5,7 @@ import { useSession } from "@/components/providers";
 import { StoryBar } from "@/components/stories";
 import { useT } from "@/components/ui";
 import { api } from "@/lib/api";
-import { loadCloudPosts } from "@/lib/upload-cloud";
+import { audiencePosts } from "@/lib/audience";
 import type { FeedItem, PostCard as Post } from "@snapglint/shared";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
@@ -23,12 +23,21 @@ export default function HomePage() {
       setItems((current) => (next ? [...current, ...feed.items.filter((item) => item.kind === "post")] : feed.items));
       setCursor(feed.nextCursor);
     } catch {
-      const posts = await loadCloudPosts();
-      setItems(posts.map((post) => ({ kind: "post" as const, post })));
+      if (!user) {
+        setItems([]);
+        setCursor(null);
+        setLoading(false);
+        return;
+      }
+      const audience = await audiencePosts(user.handle);
+      setItems([
+        ...audience.followingPosts.map((post) => ({ kind: "post" as const, post, source: "following" as const })),
+        ...audience.suggestedPosts.map((post) => ({ kind: "post" as const, post, source: "suggested" as const })),
+      ]);
       setCursor(null);
     }
     setLoading(false);
-  }, []);
+  }, [user]);
 
   useEffect(() => {
     if (!ready || !user) return;
@@ -49,7 +58,9 @@ export default function HomePage() {
 
   const rings = items.find((item) => item.kind === "story_tray");
   const suggestions = items.find((item) => item.kind === "suggested_accounts");
-  const posts = items.filter((item) => item.kind === "post");
+  const followingPosts = items.filter((item) => item.kind === "post" && item.source !== "suggested");
+  const suggestedPosts = items.filter((item) => item.kind === "post" && item.source === "suggested");
+  const posts = [...followingPosts, ...suggestedPosts];
 
   return (
     <main className="mx-auto grid max-w-lg gap-4 px-3 py-4">
@@ -88,7 +99,7 @@ export default function HomePage() {
           </Link>
         </div>
       ) : null}
-      {posts.map((item) =>
+      {followingPosts.map((item) =>
         item.kind === "post" && item.post.id ? (
           <PostCard
             key={item.post.id}
@@ -99,7 +110,25 @@ export default function HomePage() {
                 return;
               }
               setItems((current) =>
-                current.map((entry) => (entry.kind === "post" && entry.post.id === next.id ? { kind: "post", post: next } : entry)),
+                current.map((entry) => (entry.kind === "post" && entry.post.id === next.id ? { kind: "post", post: next, source: entry.source } : entry)),
+              );
+            }}
+          />
+        ) : null,
+      )}
+      {suggestedPosts.length ? <h2 className="text-sm text-gold">{tr("suggested")}</h2> : null}
+      {suggestedPosts.map((item) =>
+        item.kind === "post" && item.post.id ? (
+          <PostCard
+            key={item.post.id}
+            post={item.post}
+            onChange={(next: Post) => {
+              if (!next.id) {
+                setItems((current) => current.filter((entry) => entry.kind !== "post" || entry.post.id !== item.post.id));
+                return;
+              }
+              setItems((current) =>
+                current.map((entry) => (entry.kind === "post" && entry.post.id === next.id ? { kind: "post", post: next, source: entry.source } : entry)),
               );
             }}
           />
