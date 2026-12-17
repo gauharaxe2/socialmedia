@@ -1,0 +1,26 @@
+{
+  "name": "axe-ads-sdk",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Vendored Axe Ads publisher client (gauharaxe2/axe-ads sdk, publisher serving branch). Not published on npm.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./react": "./src/react.tsx",
+    "./native": "./src/native.tsx"
+  },
+  "typesVersions": {
+    "*": {
+      "react": ["./src/react.tsx"],
+      "native": ["./src/native.tsx"]
+    }
+  },
+  "peerDependencies": {
+    "react": ">=18",
+    "react-native": ">=0.73"
+  },
+  "peerDependenciesMeta": {
+    "react": { "optional": true },
+    "react-native": { "optional": true }
+  }
+}

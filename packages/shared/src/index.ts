@@ -1,6 +1,32 @@
 export { brand } from "./brand";
-export { adsConfig, withAdPolicy } from "./ads";
-export type { AdPlacement, AdSlotItem, AdSurface, AdsMeta } from "./ads";
+export {
+  adsConfig,
+  axeCreatorId,
+  axePublicConfig,
+  clickMayOpen,
+  contentCategory,
+  defaultAdCountry,
+  earningsWindow,
+  formatMicros,
+  insertStoryInterstitials,
+  pakistanDay,
+  placeSponsoredSlots,
+  sharePercent,
+  shiftDay,
+  shouldRecordImpression,
+  withAdPolicy,
+} from "./ads";
+export type {
+  AdBannerMeta,
+  AdPlacement,
+  AdSlotItem,
+  AdSurface,
+  AdsMeta,
+  AxePlacement,
+  ContentCategory,
+  CreatorEarnings,
+  PlaceAdsOptions,
+} from "./ads";
 export { foldSearch, extractHashtags, exploreScore } from "./text";
 export type { ScoreInput } from "./text";
 export { encodeCursor, decodeCursor } from "./cursor";

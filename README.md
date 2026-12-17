@@ -1,6 +1,6 @@
 # Snap Glint
 
-Snap Glint (`snapglint.com`) is a following-first photo, carousel, short-video, and Stories app for Pakistan and everyone else. English and Urdu are both first-class, including right-to-left layout. **Axe Ads is off.** The feed contract reserves an `ad_slot` item and an `ad_placements` table, and the API never emits a sponsored item while the switch in `packages/shared/src/ads.ts` is `false`.
+Snap Glint (`snapglint.com`) is a following-first photo, carousel, short-video, and Stories app for Pakistan and everyone else. English and Urdu are both first-class, including right-to-left layout. Sponsored placements come from Axe Ads when the env vars below are set. With those vars empty, the API emits no `ad_slot` and the apps render no ad.
 
 The product name lives in one file:
 
@@ -26,6 +26,7 @@ Built for Gauhar Nadeem, Axe's Era Enterprises, as a working MVP that can be cli
 - Report, block, mute, hidden words, and an admin moderation queue
 - Redis feed fan-out, cache, and rate limits, with an in-memory fallback if Redis is down
 - Storage interface: local files in dev, S3-compatible (MinIO or Cloudflare R2), and Bunny Stream for video when configured
+- Axe Ads, when configured: a Sponsored card every N home posts, a story interstitial between stories, a reel interstitial between videos, and a profile banner. The post or profile author is `creator_id`. Impressions count only once the ad is at least half visible. Web clicks open the signed `click_url`. The mobile app records the click with POST, then opens `destination_url`. Creators see their 70% in Settings and on their own profile. Missing env vars leave this off
 
 ## Layout
 
@@ -33,7 +34,8 @@ Built for Gauhar Nadeem, Axe's Era Enterprises, as a working MVP that can be cli
 apps/web      Next.js app — the full MVP in the browser
 apps/mobile   Expo app — Home, Explore, Create, Messages, Profile
 apps/api      Fastify API, Postgres migrations, seed
-packages/shared  brand, ads switch, types, i18n, API client
+packages/shared  brand, ad placement rules, types, i18n, API client
+packages/axe-ads-sdk  vendored Axe Ads client (not on npm)
 ```
 
 ## Run it
@@ -98,6 +100,38 @@ API tests use `TEST_DATABASE_URL` or `postgres://snapglint:snapglint@127.0.0.1:5
 
 `STORAGE_PROVIDER=bunny` sends video to Bunny Stream and images to S3/R2 when those credentials exist, otherwise images stay local. Playback is the Bunny HLS playlist URL.
 
+## Axe Ads
+
+Snap Glint does not share a database with Axe Ads. The secret key stays on the API. The browser and the Expo app only receive the public key. A public key that is actually a secret (`axe_sk_…`) is ignored.
+
+Set the same placement ids on the server and on the client. Demo values, after the Axe Ads seed, are `app_demo_snap_glint`, `axe_sk_test_demo_snap_glint_secret`, `axe_pk_test_demo_snap_glint_public`, and placements `plc_demo_snap_feed`, `plc_demo_snap_story`, `plc_demo_snap_banner`.
+
+| Variable | Where |
+| --- | --- |
+| `AXE_ADS_API_BASE` | API. Axe Ads origin, no trailing slash |
+| `AXE_ADS_APP_ID` | API |
+| `AXE_ADS_SECRET_KEY` | API only. Earnings and server calls |
+| `AXE_ADS_WEBHOOK_SECRET` | API only. Verifies `X-Axe-Signature` |
+| `AXE_ADS_PLACEMENT_FEED` | API. Home feed |
+| `AXE_ADS_PLACEMENT_STORY` | API. Stories and reels |
+| `AXE_ADS_PLACEMENT_BANNER` | API. Profiles |
+| `NEXT_PUBLIC_AXE_ADS_API_BASE` | Web |
+| `NEXT_PUBLIC_AXE_ADS_APP_ID` | Web |
+| `NEXT_PUBLIC_AXE_ADS_PUBLIC_KEY` | Web. Public key only |
+| `NEXT_PUBLIC_AXE_ADS_PLACEMENT_FEED` | Web |
+| `NEXT_PUBLIC_AXE_ADS_PLACEMENT_STORY` | Web |
+| `NEXT_PUBLIC_AXE_ADS_PLACEMENT_BANNER` | Web |
+| `EXPO_PUBLIC_AXE_ADS_API_BASE` | Expo |
+| `EXPO_PUBLIC_AXE_ADS_APP_ID` | Expo |
+| `EXPO_PUBLIC_AXE_ADS_PUBLIC_KEY` | Expo. Public key only |
+| `EXPO_PUBLIC_AXE_ADS_PLACEMENT_FEED` | Expo |
+| `EXPO_PUBLIC_AXE_ADS_PLACEMENT_STORY` | Expo |
+| `EXPO_PUBLIC_AXE_ADS_PLACEMENT_BANNER` | Expo |
+
+Webhook URL to register on the Snap Glint app in Axe Ads: `POST {PUBLIC_BASE_URL}/webhooks/axe`. The handler checks `X-Axe-Signature` over the raw body and stores one row per `impression_id` and event type. Delivery is best-effort, so Settings also calls `GET /api/v1/earnings` with the secret key. `earnings_micros` is already the creator's 70%. Snap Glint does not split it again.
+
+A no-fill, a rejected token, or a missing public key removes the ad and leaves the post, story, or profile in place.
+
 ## Tradeoffs
 
 - Home reads a Redis list of post ids (fan-out on write, rebuilt from Postgres when the list was never warmed or was invalidated). Accounts are not yet split into “celebrity” fan-out-on-read. Postgres is the source of truth.
@@ -107,4 +141,5 @@ API tests use `TEST_DATABASE_URL` or `postgres://snapglint:snapglint@127.0.0.1:5
 - Image variants are the original file. The storage interface is where a libvips worker would write 320 / 640 / 1080 WebP later. Video in dev is the uploaded file, not an HLS ladder, unless Bunny is configured.
 - Automated moderation is a small spam-phrase hold plus the human queue. It is not a child-safety hash match or a hosted vision API.
 - Private media uses signed API URLs (six hours). A production bucket should use its own expiring URLs.
-- The mobile app shares the API client and the five tabs, including photo post via the library. It is the starting point for Expo, not a second full UI.
+- The mobile app shares the API client and the five tabs, including photo post via the library. It is the starting point for Expo, not a second full UI. Story interstitials are in the web viewer. The phone shows feed cards, reel cards, the profile banner, and earnings.
+- Axe Ads webhooks are not retried by the network. The earnings screen falls back to the stored events when the earnings call fails, and prefers the live report when it succeeds.

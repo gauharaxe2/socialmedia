@@ -1,10 +1,11 @@
-import { createApiClient, brand, t, type AuthUser, type Lang, type OAuthProviderId, type PostCard } from "@snapglint/shared";
-import { NavigationContainer, DarkTheme } from "@react-navigation/native";
+import { createApiClient, brand, contentCategory, t, type AdsMeta, type AuthUser, type FeedItem, type Lang, type OAuthProviderId } from "@snapglint/shared";
+import { NavigationContainer, DarkTheme, useIsFocused } from "@react-navigation/native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { StatusBar } from "expo-status-bar";
 import * as ImagePicker from "expo-image-picker";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { FlatList, Linking, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { EarningsNative, SponsoredNative } from "./src/sponsored";
 
 const api = createApiClient({
   baseUrl: process.env.EXPO_PUBLIC_API_URL || "http://127.0.0.1:4000",
@@ -61,7 +62,7 @@ export default function App() {
         }}
       >
         <Tabs.Screen name="Home" options={{ title: t(lang, "home") }}>
-          {() => <Home lang={lang} />}
+          {() => <Home lang={lang} viewerId={user.id} />}
         </Tabs.Screen>
         <Tabs.Screen name="Explore" options={{ title: t(lang, "explore") }}>
           {() => <Explore lang={lang} />}
@@ -187,26 +188,58 @@ function SetupUsername({ lang, onDone }: { lang: Lang; onDone: (user: AuthUser) 
   );
 }
 
-function Home({ lang }: { lang: Lang }) {
-  const [posts, setPosts] = useState<PostCard[]>([]);
+const viewabilityConfig = { itemVisiblePercentThreshold: 50 };
+
+function Home({ lang, viewerId }: { lang: Lang; viewerId: string }) {
+  const focused = useIsFocused();
+  const [rows, setRows] = useState<FeedItem[]>([]);
+  const [visible, setVisible] = useState<ReadonlySet<string>>(new Set());
+  const onViewableItemsChanged = useRef((info: { viewableItems: Array<{ key: string }> }) => {
+    setVisible(new Set(info.viewableItems.map((item) => item.key)));
+  }).current;
   useEffect(() => {
-    api.feed().then((feed) => setPosts(feed.items.flatMap((item) => (item.kind === "post" ? [item.post] : [])))).catch(() => undefined);
+    api
+      .feed()
+      .then((feed) => setRows(feed.items.filter((item) => item.kind === "post" || item.kind === "ad_slot")))
+      .catch(() => undefined);
   }, []);
+  const stream = rows.filter((item) => item.kind === "post" || item.kind === "ad_slot");
   return (
     <FlatList
       style={{ backgroundColor: "#0b0f19" }}
-      data={posts}
-      keyExtractor={(item) => item.id}
+      data={stream}
+      extraData={visible}
+      viewabilityConfig={viewabilityConfig}
+      onViewableItemsChanged={onViewableItemsChanged}
+      keyExtractor={(item) => (item.kind === "post" ? item.post.id : item.slotId)}
       ListHeaderComponent={<Text style={styles.note}>{t(lang, "feedNote")}</Text>}
       ListEmptyComponent={<Text style={styles.muted}>{t(lang, "emptyFeed")}</Text>}
-      renderItem={({ item }) => (
-        <View style={styles.card}>
-          <Text style={styles.name}>{item.author.displayName}</Text>
-          {item.media[0] ? <Text style={styles.muted}>{item.media.length > 1 ? t(lang, "photo") : item.kind}</Text> : null}
-          <Text style={styles.body}>{item.caption}</Text>
-          <Text style={styles.muted}>{t(lang, "likes", { n: item.likeCount })}</Text>
-        </View>
-      )}
+      renderItem={({ item }) => {
+        if (item.kind === "ad_slot") {
+          return (
+            <SponsoredNative
+              placement={item.placement || (item.surface === "feed" ? "feed" : "story")}
+              placementId={item.placementId}
+              creatorId={item.creatorId}
+              context={item.context}
+              viewerId={viewerId}
+              visible={focused && visible.has(item.slotId)}
+              lang={lang}
+              layout={item.placement === "story" ? "reel" : "feed"}
+            />
+          );
+        }
+        if (item.kind !== "post") return null;
+        const post = item.post;
+        return (
+          <View style={styles.card}>
+            <Text style={styles.name}>{post.author.displayName}</Text>
+            {post.media[0] ? <Text style={styles.muted}>{post.media.length > 1 ? t(lang, "photo") : post.kind}</Text> : null}
+            <Text style={styles.body}>{post.caption}</Text>
+            <Text style={styles.muted}>{t(lang, "likes", { n: post.likeCount })}</Text>
+          </View>
+        );
+      }}
     />
   );
 }
@@ -301,11 +334,30 @@ function Profile({
   setLang: (lang: Lang) => void;
   onLogout: () => void;
 }) {
+  const focused = useIsFocused();
+  const [ads, setAds] = useState<AdsMeta | null>(null);
+  const loadEarnings = useCallback(() => api.earnings(), []);
+  useEffect(() => {
+    api.meta().then((meta) => setAds(meta.ads)).catch(() => setAds(null));
+  }, []);
   return (
-    <View style={styles.pad}>
+    <ScrollView contentContainerStyle={styles.pad}>
       <Text style={styles.wordmark}>{user.displayName}</Text>
       <Text style={styles.muted}>@{user.handle}</Text>
       <Text style={styles.body}>{user.bio}</Text>
+      {ads?.banner.enabled && ads.banner.placementId ? (
+        <SponsoredNative
+          placement="banner"
+          placementId={ads.banner.placementId}
+          creatorId={user.id}
+          viewerId={user.id}
+          visible={focused}
+          lang={lang}
+          layout="banner"
+          context={{ country: "PK", language: lang, contentCategory: contentCategory({ caption: user.bio }) }}
+        />
+      ) : null}
+      <EarningsNative lang={lang} load={loadEarnings} />
       <View style={styles.row}>
         <Pressable onPress={() => setLang(lang === "en" ? "ur" : "en")}>
           <Text style={styles.link}>{lang === "en" ? "اردو" : "English"}</Text>
@@ -314,7 +366,7 @@ function Profile({
           <Text style={styles.link}>{t(lang, "logOut")}</Text>
         </Pressable>
       </View>
-    </View>
+    </ScrollView>
   );
 }
 

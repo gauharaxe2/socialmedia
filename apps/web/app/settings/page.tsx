@@ -1,5 +1,6 @@
 "use client";
 
+import { EarningsPanel } from "@/components/earnings";
 import { useSession } from "@/components/providers";
 import { useT } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -69,6 +70,7 @@ export default function SettingsPage() {
           {tr("saveChanges")}
         </button>
       </section>
+      <EarningsPanel />
       <section className="grid gap-2">
         <button
           className="rounded-full border border-line py-2"

@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { brand } from "@snapglint/shared";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -32,8 +33,23 @@ describe("API", () => {
   });
 
   beforeEach(async () => {
+    for (const key of [
+      "AXE_ADS_API_BASE",
+      "AXE_ADS_APP_ID",
+      "AXE_ADS_SECRET_KEY",
+      "AXE_ADS_WEBHOOK_SECRET",
+      "AXE_ADS_PLACEMENT_FEED",
+      "AXE_ADS_PLACEMENT_STORY",
+      "AXE_ADS_PLACEMENT_BANNER",
+    ]) {
+      delete process.env[key];
+    }
     await pool.query("TRUNCATE users CASCADE");
-    await pool.query("UPDATE ad_placements SET enabled = false");
+    await pool.query("TRUNCATE axe_ad_events");
+    await pool.query(
+      `UPDATE ad_placements SET enabled = false,
+         every_n = CASE surface WHEN 'feed' THEN 8 WHEN 'stories' THEN 5 ELSE 6 END`,
+    );
     await cache.reset();
   });
 
@@ -470,5 +486,166 @@ describe("API", () => {
     });
     expect(named.statusCode).toBe(200);
     expect(named.json().handle).toBe("solo.x");
+  });
+
+  it("inserts a sponsored slot for the post author when Axe Ads is configured", async () => {
+    process.env.AXE_ADS_API_BASE = "https://ads.example";
+    process.env.AXE_ADS_APP_ID = "app_demo_snap_glint";
+    process.env.AXE_ADS_SECRET_KEY = "axe_sk_test_demo";
+    process.env.AXE_ADS_PLACEMENT_FEED = "plc_demo_snap_feed";
+    process.env.AXE_ADS_PLACEMENT_STORY = "plc_demo_snap_story";
+    const author = await signup("brand");
+    const reader = await signup("reader.ads");
+    await app.inject({
+      method: "POST",
+      url: "/users/brand/follow",
+      headers: { authorization: `Bearer ${reader.token}` },
+    });
+    await pool.query("UPDATE ad_placements SET every_n = 1 WHERE surface = 'feed'");
+    const firstMedia = await upload(author.token);
+    const older = await publish(author.token, "Older rooftop", [firstMedia.id]);
+    const secondMedia = await upload(author.token);
+    const newer = await publish(author.token, "Evening #chai", [secondMedia.id]);
+    await pool.query(`UPDATE posts SET created_at = now() - interval '10 minutes' WHERE id = $1`, [older.id]);
+    await cache.reset();
+
+    const feed = await app.inject({ url: "/feed", headers: { authorization: `Bearer ${reader.token}` } });
+    expect(feed.statusCode).toBe(200);
+    const body = feed.json();
+    expect(body.ads.enabled).toBe(true);
+    expect(body.ads.provider).toBe("axe-ads");
+    expect(body.ads.banner.enabled).toBe(false);
+    const posts = body.items.filter((item: { kind: string }) => item.kind === "post").map((item: { post: { id: string } }) => item.post.id);
+    expect(posts).toEqual([newer.id, older.id]);
+    const slots = body.items.filter((item: { kind: string }) => item.kind === "ad_slot");
+    expect(slots).toHaveLength(2);
+    expect(slots.every((slot: { creatorId: string; placement: string; context: { country: string } }) => slot.creatorId === author.user.id && slot.placement === "feed" && slot.context.country === "PK")).toBe(true);
+    expect(slots[0].context.contentCategory).toBe("food");
+    expect(JSON.stringify(body)).not.toContain("axe_sk_");
+    const health = await app.inject({ url: "/health" });
+    expect(health.json().adsEnabled).toBe(true);
+    expect(JSON.stringify(health.json())).not.toContain("axe_sk_");
+  });
+
+  it("stores a signed Axe webhook once and serves creator earnings", async () => {
+    const creator = await signup("earner");
+    const off = await app.inject({ url: "/me/earnings", headers: { authorization: `Bearer ${creator.token}` } });
+    expect(off.statusCode).toBe(200);
+    expect(off.json().enabled).toBe(false);
+    expect(off.json().source).toBe("off");
+
+    const closed = await app.inject({ method: "POST", url: "/webhooks/axe", payload: { type: "ad.impression", impression_id: "imp_1" } });
+    expect(closed.statusCode).toBe(404);
+
+    process.env.AXE_ADS_WEBHOOK_SECRET = "whsec_test";
+    const raw = JSON.stringify({
+      id: "evt_1",
+      type: "ad.impression",
+      created_at: "2026-12-17T10:00:00.000Z",
+      app_id: "app_demo_snap_glint",
+      placement_id: "plc_demo_snap_feed",
+      placement: "feed",
+      creator_id: creator.user.id,
+      impression_id: "imp_earn_1",
+      campaign_id: "cmp_1",
+      creative_id: "cr_1",
+      currency: "USD",
+      billed_micros: "4000",
+      publisher_share_micros: "2800",
+      platform_share_micros: "1200",
+    });
+    const signature = `sha256=${createHmac("sha256", "whsec_test").update(raw).digest("hex")}`;
+    const rejected = await app.inject({
+      method: "POST",
+      url: "/webhooks/axe",
+      headers: { "content-type": "application/json", "x-axe-signature": "sha256=deadbeef" },
+      payload: raw,
+    });
+    expect(rejected.statusCode).toBe(401);
+    const stored = await app.inject({
+      method: "POST",
+      url: "/webhooks/axe",
+      headers: { "content-type": "application/json", "x-axe-event": "ad.impression", "x-axe-signature": signature },
+      payload: raw,
+    });
+    expect(stored.statusCode).toBe(200);
+    expect(stored.json().status).toBe("stored");
+    const again = await app.inject({
+      method: "POST",
+      url: "/webhooks/axe",
+      headers: { "content-type": "application/json", "x-axe-signature": signature },
+      payload: raw,
+    });
+    expect(again.json().status).toBe("duplicate");
+    const rows = await pool.query(`SELECT count(*)::int AS n FROM axe_ad_events WHERE impression_id = 'imp_earn_1'`);
+    expect(rows.rows[0].n).toBe(1);
+
+    const click = JSON.stringify({ ...JSON.parse(raw), id: "evt_2", type: "ad.click", publisher_share_micros: "175000" });
+    const clickSignature = `sha256=${createHmac("sha256", "whsec_test").update(click).digest("hex")}`;
+    const clicked = await app.inject({
+      method: "POST",
+      url: "/webhooks/axe",
+      headers: { "content-type": "application/json", "x-axe-signature": clickSignature },
+      payload: click,
+    });
+    expect(clicked.json().status).toBe("stored");
+
+    process.env.AXE_ADS_API_BASE = "https://ads.example";
+    process.env.AXE_ADS_APP_ID = "app_demo_snap_glint";
+    process.env.AXE_ADS_SECRET_KEY = "axe_sk_test_demo";
+    const originalFetch = globalThis.fetch;
+    let authorization = "";
+    globalThis.fetch = async (_input, init) => {
+      authorization = new Headers(init?.headers).get("authorization") || "";
+      return new Response("upstream down", { status: 503 });
+    };
+    try {
+      const ledger = await app.inject({
+        url: "/me/earnings?from=2026-12-01&to=2026-12-31",
+        headers: { authorization: `Bearer ${creator.token}` },
+      });
+      expect(ledger.statusCode).toBe(200);
+      expect(ledger.json()).toMatchObject({
+        enabled: true,
+        source: "ledger",
+        impressions: 1,
+        clicks: 1,
+        earningsMicros: "177800",
+        publisherShareBps: 7000,
+      });
+      expect(authorization).toBe("Bearer axe_sk_test_demo");
+      expect(JSON.stringify(ledger.json())).not.toContain("axe_sk_");
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+
+    globalThis.fetch = async () =>
+      new Response(
+        JSON.stringify({
+          publisher_share_bps: 7000,
+          from: "2026-12-01",
+          to: "2026-12-31",
+          apps: [
+            {
+              app_id: "app_demo_snap_glint",
+              currency: "USD",
+              impressions: 4,
+              clicks: 1,
+              earnings_micros: "28000",
+              creators: [{ creator_id: creator.user.id, impressions: 4, clicks: 1, earnings_micros: "28000" }],
+            },
+          ],
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    try {
+      const live = await app.inject({
+        url: "/me/earnings?from=2026-12-01&to=2026-12-31",
+        headers: { authorization: `Bearer ${creator.token}` },
+      });
+      expect(live.json()).toMatchObject({ enabled: true, source: "axe", earningsMicros: "28000", impressions: 4, clicks: 1 });
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 });

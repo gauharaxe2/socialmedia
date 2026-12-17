@@ -23,7 +23,7 @@ if (fs.existsSync(envFile)) {
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
-  transpilePackages: ["@snapglint/shared"],
+  transpilePackages: ["@snapglint/shared", "axe-ads-sdk"],
   eslint: { ignoreDuringBuilds: true },
   async headers() {
     return [
