@@ -16,7 +16,7 @@ import type {
   StoryItem,
   StoryRing,
 } from "./types";
-import type { AdsMeta } from "./ads";
+import type { AdsMeta, CreatorEarnings } from "./ads";
 
 export class ApiClientError extends Error {
   status: number;
@@ -275,6 +275,13 @@ export function createApiClient(options: ApiClientOptions) {
     },
     meta() {
       return request<{ brand: string; ads: AdsMeta; languages: Lang[] }>("/meta");
+    },
+    earnings(query?: { from?: string; to?: string }) {
+      const params = new URLSearchParams();
+      if (query?.from) params.set("from", query.from);
+      if (query?.to) params.set("to", query.to);
+      const suffix = params.toString() ? `?${params.toString()}` : "";
+      return request<CreatorEarnings>(`/me/earnings${suffix}`);
     },
   };
 }

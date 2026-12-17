@@ -4,10 +4,12 @@ import { googleSignInCancelled, signInWithGoogle } from "@/lib/firebase";
 import { rememberFollow } from "@/lib/audience";
 import { cloudProfile } from "@/lib/search-cloud";
 import { loadCloudPosts, loadOwnAvatar, savePublicProfile, uploadAvatarCloud } from "@/lib/upload-cloud";
+import { EarningsPanel } from "./earnings";
+import { SponsoredCard } from "./sponsored";
 import { useSession } from "./providers";
 import { Avatar, copyLink, useT } from "./ui";
 import { api } from "@/lib/api";
-import { ApiClientError, type OAuthProviderId, type PostCard as Post, type PublicUser, type ReportReason } from "@snapglint/shared";
+import { ApiClientError, contentCategory, type AdsMeta, type OAuthProviderId, type PostCard as Post, type PublicUser, type ReportReason } from "@snapglint/shared";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -24,6 +26,7 @@ export function ProfileView({ handle, mine = false }: { handle: string; mine?: b
   const [username, setUsername] = useState(handle);
   const [usernameError, setUsernameError] = useState("");
   const [reason, setReason] = useState<ReportReason>("spam");
+  const [ads, setAds] = useState<AdsMeta | null>(null);
 
   async function reload() {
     const cloud = cloudProfile(handle).catch(() => null);
@@ -68,6 +71,7 @@ export function ProfileView({ handle, mine = false }: { handle: string; mine?: b
     setUsername(handle);
     setError("");
     reload().catch((err) => setError(err instanceof ApiClientError ? err.message : tr("unavailable")));
+    api.meta().then((meta) => setAds(meta.ads)).catch(() => setAds(null));
     const oauthError = new URLSearchParams(window.location.search).get("oauth_error");
     if (oauthError === "taken") toast(tr("oauthTaken"));
     if (oauthError === "failed") toast(tr("couldNotPublish"));
@@ -170,6 +174,23 @@ export function ProfileView({ handle, mine = false }: { handle: string; mine?: b
           </div>
         </div>
       </header>
+      {ads?.banner.enabled && ads.banner.placementId ? (
+        <div className="mt-4">
+          <SponsoredCard
+            placement="banner"
+            placementId={ads.banner.placementId}
+            creatorId={profile.id}
+            viewerId={user?.id}
+            layout="banner"
+            context={{ country: "PK", language: profile.language, contentCategory: contentCategory({ caption: profile.bio }) }}
+          />
+        </div>
+      ) : null}
+      {self ? (
+        <div className="mt-4">
+          <EarningsPanel />
+        </div>
+      ) : null}
       {self ? (
         <section className="mt-6 grid gap-4 rounded-3xl border border-line p-4">
           <form

@@ -2,25 +2,30 @@
 
 import { PostCard } from "@/components/post-card";
 import { useSession } from "@/components/providers";
+import { SponsoredCard } from "@/components/sponsored";
 import { StoryBar } from "@/components/stories";
 import { useT } from "@/components/ui";
-import { api } from "@/lib/api";
 import { audiencePosts } from "@/lib/audience";
-import type { FeedItem, PostCard as Post } from "@snapglint/shared";
+import { api } from "@/lib/api";
+import type { AdsMeta, FeedItem, PostCard as Post } from "@snapglint/shared";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
 export default function HomePage() {
-  const { user, ready } = useSession();
+  const { user, ready, lang } = useSession();
   const tr = useT();
   const [items, setItems] = useState<FeedItem[]>([]);
+  const [ads, setAds] = useState<AdsMeta | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async (next?: string | null) => {
     try {
       const feed = await api.feed(next);
-      setItems((current) => (next ? [...current, ...feed.items.filter((item) => item.kind === "post")] : feed.items));
+      setItems((current) =>
+        next ? [...current, ...feed.items.filter((item) => item.kind === "post" || item.kind === "ad_slot")] : feed.items,
+      );
+      if (!next) setAds(feed.ads);
       setCursor(feed.nextCursor);
     } catch {
       if (!user) {
@@ -34,6 +39,7 @@ export default function HomePage() {
         ...audience.followingPosts.map((post) => ({ kind: "post" as const, post, source: "following" as const })),
         ...audience.suggestedPosts.map((post) => ({ kind: "post" as const, post, source: "suggested" as const })),
       ]);
+      setAds(null);
       setCursor(null);
     }
     setLoading(false);
@@ -58,9 +64,14 @@ export default function HomePage() {
 
   const rings = items.find((item) => item.kind === "story_tray");
   const suggestions = items.find((item) => item.kind === "suggested_accounts");
-  const followingPosts = items.filter((item) => item.kind === "post" && item.source !== "suggested");
-  const suggestedPosts = items.filter((item) => item.kind === "post" && item.source === "suggested");
-  const posts = [...followingPosts, ...suggestedPosts];
+  const posts = items.filter((item) => item.kind === "post");
+  const stream = items.filter((item) => item.kind === "post" || item.kind === "ad_slot");
+  const storyPlacement = ads?.placements.find((row) => row.surface === "stories");
+  const storyAds =
+    ads?.enabled && storyPlacement?.enabled && storyPlacement.placementId
+      ? { everyN: storyPlacement.everyN, placementId: storyPlacement.placementId }
+      : null;
+  let suggestedHeading = false;
 
   return (
     <main className="mx-auto grid max-w-lg gap-4 px-3 py-4">
@@ -71,6 +82,9 @@ export default function HomePage() {
       {rings && rings.kind === "story_tray" ? (
         <StoryBar
           rings={rings.users}
+          storyAds={storyAds}
+          viewerId={user.id}
+          lang={lang}
           onPosted={() => {
             setLoading(true);
             load();
@@ -99,41 +113,41 @@ export default function HomePage() {
           </Link>
         </div>
       ) : null}
-      {followingPosts.map((item) =>
-        item.kind === "post" && item.post.id ? (
-          <PostCard
-            key={item.post.id}
-            post={item.post}
-            onChange={(next: Post) => {
-              if (!next.id) {
-                setItems((current) => current.filter((entry) => entry.kind !== "post" || entry.post.id !== item.post.id));
-                return;
-              }
-              setItems((current) =>
-                current.map((entry) => (entry.kind === "post" && entry.post.id === next.id ? { kind: "post", post: next, source: entry.source } : entry)),
-              );
-            }}
-          />
-        ) : null,
-      )}
-      {suggestedPosts.length ? <h2 className="text-sm text-gold">{tr("suggested")}</h2> : null}
-      {suggestedPosts.map((item) =>
-        item.kind === "post" && item.post.id ? (
-          <PostCard
-            key={item.post.id}
-            post={item.post}
-            onChange={(next: Post) => {
-              if (!next.id) {
-                setItems((current) => current.filter((entry) => entry.kind !== "post" || entry.post.id !== item.post.id));
-                return;
-              }
-              setItems((current) =>
-                current.map((entry) => (entry.kind === "post" && entry.post.id === next.id ? { kind: "post", post: next, source: entry.source } : entry)),
-              );
-            }}
-          />
-        ) : null,
-      )}
+      {stream.map((item) => {
+        if (item.kind === "ad_slot") {
+          return (
+            <SponsoredCard
+              key={item.slotId}
+              placement={item.placement || (item.surface === "feed" ? "feed" : "story")}
+              placementId={item.placementId}
+              creatorId={item.creatorId}
+              context={item.context}
+              viewerId={user.id}
+              layout={item.placement === "story" ? "reel" : "feed"}
+            />
+          );
+        }
+        if (item.kind !== "post" || !item.post.id) return null;
+        const showSuggested = item.source === "suggested" && !suggestedHeading;
+        if (showSuggested) suggestedHeading = true;
+        return (
+          <div key={item.post.id} className="grid gap-4">
+            {showSuggested ? <h2 className="text-sm text-gold">{tr("suggested")}</h2> : null}
+            <PostCard
+              post={item.post}
+              onChange={(next: Post) => {
+                if (!next.id) {
+                  setItems((current) => current.filter((entry) => entry.kind !== "post" || entry.post.id !== item.post.id));
+                  return;
+                }
+                setItems((current) =>
+                  current.map((entry) => (entry.kind === "post" && entry.post.id === next.id ? { kind: "post", post: next, source: entry.source } : entry)),
+                );
+              }}
+            />
+          </div>
+        );
+      })}
       {cursor ? (
         <button className="rounded-full border border-line py-2 text-sm" onClick={() => load(cursor)}>
           {tr("loadMore")}

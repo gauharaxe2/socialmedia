@@ -31,6 +31,8 @@ import { cache, rateLimit } from "./cache";
 import { one, pool, q, tx } from "./db";
 import { ApiError, parseBody } from "./errors";
 import { adsMeta, buildFeed, fanoutPost, invalidateFeed, rankedExplore, storyRings } from "./feed";
+import { creatorEarnings, storeAxeEvent } from "./axe-ads";
+import { readAxeServerConfig, reviewWebhook } from "./axe-config";
 import { verifyMediaSignature, signedMediaUrl } from "./media-url";
 import { registerOauth } from "./oauth";
 import { cardFor, connectedProviderIds, hydratePosts, iso, relationship, toAuthUser, toPublicUser } from "./present";
@@ -41,6 +43,7 @@ import type { MediaRow, PostRow, UserRow } from "./types";
 declare module "fastify" {
   interface FastifyRequest {
     user: UserRow | null;
+    rawBody?: string;
   }
 }
 
@@ -243,6 +246,22 @@ async function toConversation(conversationId: string, viewerId: string): Promise
 
 export async function buildApp(options?: { logger?: boolean }) {
   const app = Fastify({ logger: options?.logger ?? false });
+  app.removeContentTypeParser("application/json");
+  app.addContentTypeParser("application/json", { parseAs: "string" }, (request, body, done) => {
+    const raw = typeof body === "string" ? body : "";
+    request.rawBody = raw;
+    if (!raw) {
+      done(null, undefined);
+      return;
+    }
+    try {
+      done(null, JSON.parse(raw) as unknown);
+    } catch {
+      const error = new Error("Invalid JSON") as Error & { statusCode?: number };
+      error.statusCode = 400;
+      done(error, undefined);
+    }
+  });
   await app.register(cors, { origin: true, credentials: true });
   await app.register(multipart, { limits: { fileSize: 32 * 1024 * 1024, files: 1 } });
 
@@ -276,7 +295,7 @@ export async function buildApp(options?: { logger?: boolean }) {
     ok: true,
     brand: brand.name,
     redis: await cache.ready(),
-    adsEnabled: adsConfig.enabled,
+    adsEnabled: readAxeServerConfig().enabled,
   }));
 
   app.get("/meta", async () => ({
@@ -1194,6 +1213,34 @@ export async function buildApp(options?: { logger?: boolean }) {
     await pool.query(`UPDATE posts SET moderation_status = 'approved' WHERE id = $1`, [post.id]);
     await fanoutPost(post.author_id, post.id);
     return reply.status(204).send();
+  });
+
+  app.get("/me/earnings", async (request) => {
+    const user = requireUser(request);
+    const query = request.query as { from?: string; to?: string };
+    return creatorEarnings(user.id, query.from, query.to);
+  });
+
+  app.post("/webhooks/axe", async (request, reply) => {
+    const axe = readAxeServerConfig();
+    const signature = request.headers["x-axe-signature"];
+    const reviewed = await reviewWebhook({
+      secret: axe.webhook ? axe.webhookSecret : "",
+      raw: request.rawBody ?? "",
+      signature: Array.isArray(signature) ? signature[0] : signature,
+      body: request.body,
+    });
+    if (reviewed.status === 404) {
+      return reply.status(404).send({ error: { code: "NOT_FOUND", message: "Axe Ads webhook is not configured" } });
+    }
+    if (reviewed.status === 401) {
+      return reply.status(401).send({ error: { code: "UNAUTHORIZED", message: "Invalid signature" } });
+    }
+    if (reviewed.status === 400 || !reviewed.event) {
+      return reply.status(400).send({ error: { code: "VALIDATION", message: "Invalid Axe Ads event" } });
+    }
+    const status = await storeAxeEvent(reviewed.event);
+    return { status };
   });
 
   registerOauth(app);

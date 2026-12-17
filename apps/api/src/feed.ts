@@ -1,4 +1,5 @@
-import { adsConfig, exploreScore, withAdPolicy, type AdsMeta, type FeedItem, type StoryRing, type UserCard } from "@snapglint/shared";
+import { adsConfig, exploreScore, placeSponsoredSlots, withAdPolicy, type AdPlacement, type AdsMeta, type FeedItem, type StoryRing, type UserCard } from "@snapglint/shared";
+import { readAxeServerConfig } from "./axe-config";
 import { cache } from "./cache";
 import { q } from "./db";
 import { signedMediaUrl } from "./media-url";
@@ -244,34 +245,49 @@ export async function suggestedAccounts(userId: string): Promise<UserCard[]> {
   return rows.map(cardFor);
 }
 
+const DEFAULT_PLACEMENTS: Array<Pick<AdPlacement, "surface" | "everyN" | "frequencyCap" | "label">> = [
+  { surface: "feed", everyN: 8, frequencyCap: 3, label: "Sponsored" },
+  { surface: "stories", everyN: 5, frequencyCap: 2, label: "Sponsored" },
+  { surface: "reels", everyN: 6, frequencyCap: 3, label: "Sponsored" },
+];
+
 export async function adsMeta(): Promise<AdsMeta> {
+  const axe = readAxeServerConfig();
   const rows = await q<{
     surface: "feed" | "stories" | "reels";
     every_n: number;
     frequency_cap: number;
     label: string;
   }>(`SELECT surface, every_n, frequency_cap, label FROM ad_placements ORDER BY surface`);
-  const placements =
+  const source =
     rows.length > 0
       ? rows.map((row) => ({
           surface: row.surface,
           everyN: row.every_n,
           frequencyCap: row.frequency_cap,
-          enabled: false,
-          label: row.label,
+          label: row.label || "Sponsored",
         }))
-      : adsConfig.surfaces.map((surface) => ({
-          surface,
-          everyN: 8,
-          frequencyCap: 3,
-          enabled: false,
-          label: "Sponsored",
-        }));
+      : DEFAULT_PLACEMENTS;
+  const placements: AdPlacement[] = source.map((row) => {
+    const placement = row.surface === "feed" ? "feed" : "story";
+    const enabled = row.surface === "feed" ? axe.feed : axe.story;
+    return {
+      ...row,
+      placement,
+      placementId: placement === "feed" ? axe.placements.feed : axe.placements.story,
+      enabled,
+    };
+  });
   return {
-    enabled: false,
-    provider: null,
+    enabled: axe.enabled,
+    provider: axe.enabled ? "axe-ads" : null,
     surfaces: adsConfig.surfaces,
     placements,
+    banner: {
+      enabled: axe.banner,
+      placementId: axe.placements.banner,
+      label: "Sponsored",
+    },
   };
 }
 
@@ -313,9 +329,22 @@ export async function buildFeed(user: UserRow, cursor: { at: string; id: string 
       if (users.length) items.splice(1, 0, { kind: "suggested_accounts", users });
     }
   }
+  const axe = readAxeServerConfig();
+  const meta = await adsMeta();
+  const feedPlacement = meta.placements.find((row) => row.surface === "feed");
+  const reelPlacement = meta.placements.find((row) => row.surface === "reels");
+  const placed = placeSponsoredSlots(items, {
+    enabled: axe.enabled,
+    feedEvery: feedPlacement?.enabled ? feedPlacement.everyN : 0,
+    reelsEvery: reelPlacement?.enabled ? reelPlacement.everyN : 0,
+    country: "PK",
+    label: feedPlacement?.label || "Sponsored",
+    feedPlacementId: axe.placements.feed,
+    storyPlacementId: axe.placements.story,
+  });
   return {
-    items: withAdPolicy(items, adsConfig.enabled),
+    items: withAdPolicy(placed, axe.enabled),
     nextCursor: home.nextCursor,
-    ads: await adsMeta(),
+    ads: meta,
   };
 }
